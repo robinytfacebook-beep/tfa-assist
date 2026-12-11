@@ -1,11 +1,8 @@
 package com.tfasessiontracker;
 
-import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import lombok.extern.slf4j.Slf4j;
-import net.runelite.client.RuneLite;
 import net.runelite.client.audio.AudioPlayer;
 import net.runelite.client.util.Filepath;
 
@@ -19,10 +16,10 @@ public final class SoundPlayer
 	{
 	}
 
-	/** Sonido propio del usuario, copiado por el plugin a ~/.runelite/tfa-session-tracker/ */
-	public static File customSoundFile()
+	/** Sonido propio del usuario dentro de getPluginDirectory(). */
+	public static Filepath customSoundFile(Filepath pluginDir)
 	{
-		return new File(new File(RuneLite.RUNELITE_DIR, "tfa-session-tracker"), "custom-sound.wav");
+		return pluginDir == null ? null : pluginDir.joinSegment("custom-sound.wav");
 	}
 
 	/** Comprueba que un archivo se puede reproducir (cabecera WAV/AIFF/AU). */
@@ -33,23 +30,6 @@ public final class SoundPlayer
 			return false;
 		}
 		try (InputStream raw = fp.openInputStream())
-		{
-			return hasSupportedAudioHeader(raw);
-		}
-		catch (Exception e)
-		{
-			return false;
-		}
-	}
-
-	/** Comprueba que un archivo local se puede reproducir. */
-	public static boolean isPlayable(File f)
-	{
-		if (f == null)
-		{
-			return false;
-		}
-		try (InputStream raw = new FileInputStream(f))
 		{
 			return hasSupportedAudioHeader(raw);
 		}
@@ -96,11 +76,11 @@ public final class SoundPlayer
 	}
 
 	/** Reproduce el sonido elegido en la configuración. */
-	public static void play(AudioPlayer audioPlayer, int volume, TfaSessionConfig.SoundChoice choice)
+	public static void play(AudioPlayer audioPlayer, Filepath pluginDir, int volume, TfaSessionConfig.SoundChoice choice)
 	{
 		if (choice == null || choice == TfaSessionConfig.SoundChoice.CUSTOM)
 		{
-			play(audioPlayer, volume, true);
+			play(audioPlayer, pluginDir, volume, true);
 			return;
 		}
 		playResource(audioPlayer, choice.getResource(), volume);
@@ -110,14 +90,14 @@ public final class SoundPlayer
 	 * @param volume 0-100
 	 * @param custom true = sonido propio del usuario (si no existe o falla, se usa el predeterminado)
 	 */
-	public static void play(AudioPlayer audioPlayer, int volume, boolean custom)
+	public static void play(AudioPlayer audioPlayer, Filepath pluginDir, int volume, boolean custom)
 	{
 		if (audioPlayer == null || volume <= 0)
 		{
 			return;
 		}
-		File f = customSoundFile();
-		if (custom && f.isFile())
+		Filepath f = customSoundFile(pluginDir);
+		if (custom && f != null && f.isFile())
 		{
 			try
 			{

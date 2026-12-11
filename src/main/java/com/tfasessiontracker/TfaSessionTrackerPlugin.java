@@ -15,8 +15,7 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
-import java.io.File;
-import java.io.PrintWriter;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -122,6 +121,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 	@Inject
 	private AudioPlayer audioPlayer;
 
+	private Filepath pluginDir;
 	private SessionStorage storage;
 	private LootValuator valuator;
 	private SupplyTracker supplyTracker;
@@ -222,6 +222,14 @@ public class TfaSessionTrackerPlugin extends Plugin
 	@Override
 	protected void startUp()
 	{
+		try
+		{
+			pluginDir = getPluginDirectory();
+		}
+		catch (Exception e)
+		{
+			log.warn("No se pudo obtener el directorio del plugin", e);
+		}
 		valuator = new LootValuator(itemManager, config);
 		supplyTracker = new SupplyTracker(itemManager, valuator);
 		bossTracker = new BossTracker(config);
@@ -346,7 +354,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 			// vista previa al elegir un sonido
 			final TfaSessionConfig.SoundChoice choice = config.soundChoice();
 			final int vol = config.celebrationVolume();
-			executor.execute(() -> SoundPlayer.play(audioPlayer, vol, choice));
+			executor.execute(() -> SoundPlayer.play(audioPlayer, pluginDir, vol, choice));
 		}
 		if ("chooseCustomSound".equals(e.getKey()) && "true".equals(e.getNewValue()))
 		{
@@ -378,7 +386,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 		saveNow();
 		accountKey = key;
-		storage = new SessionStorage(gson, key);
+		storage = new SessionStorage(gson, pluginDir, key);
 		state = storage.loadState();
 		migrateState();
 		today = storage.loadDay(dayKey());
@@ -1326,7 +1334,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		{
 			final int vol = config.celebrationVolume();
 			final TfaSessionConfig.SoundChoice choice = config.soundChoice();
-			executor.execute(() -> SoundPlayer.play(audioPlayer, vol, choice));
+			executor.execute(() -> SoundPlayer.play(audioPlayer, pluginDir, vol, choice));
 		}
 	}
 
@@ -1652,15 +1660,25 @@ public class TfaSessionTrackerPlugin extends Plugin
 				"TFA Assist", javax.swing.JOptionPane.WARNING_MESSAGE);
 			return;
 		}
-		final File dst = SoundPlayer.customSoundFile();
+		final Filepath dst = SoundPlayer.customSoundFile(pluginDir);
+		if (dst == null)
+		{
+			javax.swing.JOptionPane.showMessageDialog(panel,
+				"Could not save the sound file.", "TFA Assist", javax.swing.JOptionPane.WARNING_MESSAGE);
+			return;
+		}
 		executor.execute(() ->
 		{
-			try (java.io.InputStream in = src.openInputStream())
+			try
 			{
-				dst.getParentFile().mkdirs();
-				java.nio.file.Files.copy(in, dst.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+				Filepath parent = dst.getParent();
+				if (parent != null)
+				{
+					parent.createDirectories();
+				}
+				src.copyTo(dst, StandardCopyOption.REPLACE_EXISTING);
 				configManager.setConfiguration(TfaSessionConfig.GROUP, "soundChoice", TfaSessionConfig.SoundChoice.CUSTOM);
-				SoundPlayer.play(audioPlayer, config.celebrationVolume(), true); // vista previa
+				SoundPlayer.play(audioPlayer, pluginDir, config.celebrationVolume(), true); // vista previa
 			}
 			catch (Exception ex)
 			{
@@ -2426,16 +2444,17 @@ public class TfaSessionTrackerPlugin extends Plugin
 
 	private static void writeCsv(Filepath file, DaySession day, boolean includeDeath)
 	{
-		try (PrintWriter w = new PrintWriter(file.openBufferedWriter()))
+		try
 		{
-			w.println("date,kc_day,kc_total,completed,team_size,duration_s,route,loot_gp,supplies_gp,deaths,clean,death_loss_gp,profit_gp,afk_s,loot");
+			StringBuilder sb = new StringBuilder();
+			sb.append("date,kc_day,kc_total,completed,team_size,duration_s,route,loot_gp,supplies_gp,deaths,clean,death_loss_gp,profit_gp,afk_s,loot\n");
 			for (RaidRecord r : day.raids)
 			{
 				List<String> route = new ArrayList<>();
 				r.bosses.forEach(b -> route.add(b.name));
 				List<String> loot = new ArrayList<>();
 				r.loot.forEach(i -> loot.add(i.qty + "x " + i.name));
-				w.println(String.join(",",
+				sb.append(String.join(",",
 					day.date,
 					String.valueOf(r.kcDay),
 					r.kcTotal == null ? "" : String.valueOf(r.kcTotal),
@@ -2450,8 +2469,9 @@ public class TfaSessionTrackerPlugin extends Plugin
 					String.valueOf(r.deathLoss),
 					String.valueOf(r.profit(includeDeath)),
 					String.valueOf(r.afkMs / 1000),
-					csv(String.join("; ", loot))));
+					csv(String.join("; ", loot)))).append('\n');
 			}
+			file.write(sb.toString());
 		}
 		catch (Exception ex)
 		{

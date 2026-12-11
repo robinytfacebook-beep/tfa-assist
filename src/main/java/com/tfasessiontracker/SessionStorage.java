@@ -4,24 +4,17 @@ import com.google.gson.Gson;
 import com.tfasessiontracker.model.DaySession;
 import com.tfasessiontracker.model.RaidRecord;
 import com.tfasessiontracker.model.TrackerState;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
 import java.io.Reader;
 import java.io.Writer;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
-import net.runelite.client.RuneLite;
+import net.runelite.client.util.Filepath;
 
 /**
  * Guarda los datos en .runelite/tfa-session-tracker/<cuenta>/
@@ -33,26 +26,37 @@ import net.runelite.client.RuneLite;
 public class SessionStorage
 {
 	private final Gson gson;
-	private final File dir;
+	private final Filepath dir;
 
-	public SessionStorage(Gson baseGson, String accountKey)
+	public SessionStorage(Gson baseGson, Filepath pluginDir, String accountKey)
 	{
 		this.gson = baseGson.newBuilder().setPrettyPrinting().create();
-		this.dir = new File(new File(RuneLite.RUNELITE_DIR, "tfa-session-tracker"), accountKey);
-		if (!dir.exists() && !dir.mkdirs())
+		if (pluginDir != null)
 		{
-			log.warn("No se pudo crear {}", dir);
+			this.dir = pluginDir.joinSegment(accountKey);
+			try
+			{
+				this.dir.createDirectories();
+			}
+			catch (IOException e)
+			{
+				log.warn("No se pudo crear {}", dir, e);
+			}
+		}
+		else
+		{
+			this.dir = null;
 		}
 	}
 
-	public File getDir()
+	public Filepath getDir()
 	{
 		return dir;
 	}
 
 	public synchronized DaySession loadDay(String date)
 	{
-		DaySession d = read(new File(dir, "day-" + date + ".json"), DaySession.class);
+		DaySession d = dir == null ? null : read(dir.joinSegment("day-" + date + ".json"), DaySession.class);
 		if (d == null)
 		{
 			d = new DaySession(date);
@@ -63,12 +67,15 @@ public class SessionStorage
 
 	public synchronized void saveDay(DaySession day)
 	{
-		write(new File(dir, "day-" + day.date + ".json"), day);
+		if (dir != null)
+		{
+			write(dir.joinSegment("day-" + day.date + ".json"), day);
+		}
 	}
 
 	public synchronized TrackerState loadState()
 	{
-		TrackerState s = read(new File(dir, "state.json"), TrackerState.class);
+		TrackerState s = dir == null ? null : read(dir.joinSegment("state.json"), TrackerState.class);
 		if (s == null)
 		{
 			return new TrackerState();
@@ -82,33 +89,50 @@ public class SessionStorage
 
 	public synchronized void saveState(TrackerState state)
 	{
-		write(new File(dir, "state.json"), state);
+		if (dir != null)
+		{
+			write(dir.joinSegment("state.json"), state);
+		}
 	}
 
 	/** Fechas guardadas, más reciente primero. */
 	public List<String> listDays()
 	{
 		List<String> out = new ArrayList<>();
-		File[] files = dir.listFiles((d, n) -> n.startsWith("day-") && n.endsWith(".json"));
-		if (files != null)
+		if (dir == null || !dir.isDirectory())
 		{
-			for (File f : files)
+			return out;
+		}
+		try (Stream<Filepath> files = dir.walk(1))
+		{
+			files.forEach(f ->
 			{
-				String n = f.getName();
-				out.add(n.substring(4, n.length() - 5));
-			}
+				if (!f.isFile())
+				{
+					return;
+				}
+				String n = f.getFileName();
+				if (n != null && n.startsWith("day-") && n.endsWith(".json"))
+				{
+					out.add(n.substring(4, n.length() - 5));
+				}
+			});
+		}
+		catch (IOException e)
+		{
+			log.warn("No se pudo listar {}", dir, e);
 		}
 		out.sort(Collections.reverseOrder());
 		return out;
 	}
 
-	private <T> T read(File f, Class<T> type)
+	private <T> T read(Filepath f, Class<T> type)
 	{
-		if (!f.exists())
+		if (f == null || !f.exists())
 		{
 			return null;
 		}
-		try (Reader r = new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))
+		try (Reader r = f.openBufferedReader())
 		{
 			return gson.fromJson(r, type);
 		}
@@ -119,10 +143,14 @@ public class SessionStorage
 		}
 	}
 
-	private void write(File f, Object data)
+	private void write(Filepath f, Object data)
 	{
-		File tmp = new File(f.getPath() + ".tmp");
-		try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8))
+		if (dir == null || f == null)
+		{
+			return;
+		}
+		Filepath tmp = dir.joinSegment(f.getFileName() + ".tmp");
+		try (Writer w = tmp.openBufferedWriter())
 		{
 			gson.toJson(data, w);
 		}
@@ -133,22 +161,18 @@ public class SessionStorage
 		}
 		try
 		{
-			Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			tmp.moveTo(f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 		}
-		catch (AtomicMoveNotSupportedException e)
+		catch (IOException e)
 		{
 			try
 			{
-				Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING);
+				tmp.moveTo(f, StandardCopyOption.REPLACE_EXISTING);
 			}
 			catch (IOException ex)
 			{
 				log.warn("No se pudo mover {}", tmp, ex);
 			}
-		}
-		catch (IOException e)
-		{
-			log.warn("No se pudo mover {}", tmp, e);
 		}
 	}
 
