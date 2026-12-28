@@ -1,15 +1,15 @@
 package com.tfasessiontracker;
 
-/** Progreso de la meta diaria y proyección a tu ritmo actual. */
+/** Daily GP goal progress and projection at your current pace. */
 public final class Goal
 {
 	public final long goal;
 	public final long remaining;
 	public final int percent;
 	public final boolean reached;
-	/** KC que faltan según tu neto medio por KC (0 si no hay datos). */
+	/** Remaining KCs based on your average net profit per KC (0 if no data). */
 	public final int kcLeft;
-	/** Tiempo que falta según tu GP/h neto (0 si no hay datos). */
+	/** Estimated time remaining based on your net GP/h (0 if no data). */
 	public final long timeLeftMs;
 
 	private Goal(long goal, long profit, long avgNetPerKc, long gpPerHour)

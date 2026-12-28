@@ -32,7 +32,7 @@ public interface TfaSessionConfig extends Config
 			this.resource = resource;
 		}
 
-		/** Archivo dentro del plugin (null = sonido propio del usuario). */
+		/** File bundled inside the plugin (null = user's custom sound). */
 		public String getResource()
 		{
 			return resource;
@@ -57,7 +57,7 @@ public interface TfaSessionConfig extends Config
 	@ConfigSection(name = "Goals & records", description = "Daily goal, boss records and purples", position = 2)
 	String goals = "goals";
 
-	// ---------------- Meta y récords ----------------
+	// ---------------- Goals & records ----------------
 
 	@ConfigItem(keyName = "afkBreakMinutes", name = "Long break (min)", position = 7, section = detection,
 		description = "Idle longer than this means you left the PC: it counts as a break, not as AFK")
@@ -147,7 +147,7 @@ public interface TfaSessionConfig extends Config
 		return false;
 	}
 
-	// ---------------- Detección ----------------
+	// ---------------- Detection ----------------
 
 	@ConfigItem(keyName = "resetDay", name = "Reset today", position = -1, section = detection,
 		description = "Turn on to restart today's KC count, net profit, supplies and history. Dry streaks, purples and records are kept. It turns off by itself")
@@ -181,7 +181,7 @@ public interface TfaSessionConfig extends Config
 		return 5;
 	}
 
-	// ---------------- Valores ----------------
+	// ---------------- Values ----------------
 
 	@ConfigItem(keyName = "priceMode", name = "Price", position = 0, section = values,
 		description = "Value items at GE price or High Alch")
@@ -212,7 +212,7 @@ public interface TfaSessionConfig extends Config
 		return true;
 	}
 
-	// ---------------- Interfaz ----------------
+	// ---------------- Interface ----------------
 
 	@ConfigItem(keyName = "showOverlay", name = "Show overlay", position = 0, section = ui,
 		description = "In-game box. Move it with Alt + drag")

@@ -14,17 +14,17 @@ import net.runelite.api.ItemComposition;
 import net.runelite.client.game.ItemManager;
 
 /**
- * Cuenta el consumo de supplies durante la raid.
+ * Tracks supply consumption during the raid.
  *
- * Cómo funciona:
- * - Se trabaja con inventario + equipo combinados (así equipar/desequipar no cuenta como gasto).
- * - Cada ítem se convierte en "familia" + unidades. Las pociones se cuentan por dosis:
- *   Super restore(4) x2 = familia "Super restore", 8 unidades.
- * - Al entrar se guarda un "presupuesto": lo que traes del banco. Solo lo consumido de ese
- *   presupuesto cuesta GP. Lo que la raid te da dentro (y luego consumes) se cuenta gratis.
- * - Tras una muerte, durante unos ticks, lo que desaparece cuenta como pérdida por muerte.
+ * How it works:
+ * - Works on combined inventory + equipment (so equipping/unequipping does not count as spending).
+ * - Each item is converted into "family" + units. Potions are counted by doses:
+ *   Super restore(4) x2 = family "Super restore", 8 units.
+ * - On entry, a "budget" is recorded: what you bring from the bank. Only items consumed from that
+ *   budget cost GP. Items the raid gives you inside (and you later consume) are counted as free.
+ * - For a few ticks after a death, whatever disappears counts as a death loss.
  *
- * Todas las llamadas deben hacerse en el client thread.
+ * All calls must be made on the client thread.
  */
 public class SupplyTracker
 {
@@ -47,7 +47,7 @@ public class SupplyTracker
 		this.valuator = valuator;
 	}
 
-	/** Empieza a contar: lo que llevas encima ahora es el presupuesto traído del banco. */
+	/** Starts tracking: what you are currently carrying is the budget brought from the bank. */
 	public void start(Map<Integer, Long> combined)
 	{
 		budget.clear();
@@ -84,7 +84,7 @@ public class SupplyTracker
 		}
 	}
 
-	/** Llamar cuando cambie el inventario o el equipo. */
+	/** Call when inventory or equipment changes. */
 	public void onChange(Map<Integer, Long> combined, RaidRecord raid)
 	{
 		if (!active || raid == null)
@@ -102,15 +102,15 @@ public class SupplyTracker
 				decreases.put(fam, diff);
 			}
 		}
-		// Tras una muerte, o si desaparece mucho de golpe (muerte no detectada, guardar objetos...),
-		// no es gasto: los objetos se fueron a la retrieval o a otro sitio.
+		// After a death, or if a lot disappears at once (undetected death, storing items...),
+		// it is not spending: the items went to retrieval or somewhere else.
 		if (deathWindowTicks > 0 || ConsumptionRules.isBulkRemoval(decreases, categories))
 		{
 			for (Map.Entry<String, Long> e : decreases.entrySet())
 			{
 				registerDeathLoss(e.getKey(), e.getValue(), raid);
 			}
-			// Lo que desapareció ya no es presupuesto: si vuelve (al recuperarlo) no se cobra al gastarlo
+			// What disappeared is no longer part of the budget: if it comes back (on retrieval) it won't be charged when spent
 			for (Map.Entry<String, Long> e : decreases.entrySet())
 			{
 				budget.put(e.getKey(), Math.max(0, budget.getOrDefault(e.getKey(), 0L) - e.getValue()));
@@ -128,8 +128,8 @@ public class SupplyTracker
 
 	private void consume(String fam, long diff, RaidRecord raid)
 	{
-		// Solo cuentan los supplies de verdad. Coins, equipo y objetos varios (categoría Otros)
-		// pueden salir del inventario por otros motivos (pagar, guardar, tirar) y no son gasto.
+		// Only count actual supplies. Coins, gear, and miscellaneous items (Other category)
+		// can leave the inventory for other reasons (paying, storing, dropping) and are not expenses.
 		if (categories.getOrDefault(fam, SupplyCategory.OTHER) == SupplyCategory.OTHER)
 		{
 			return;
@@ -159,13 +159,13 @@ public class SupplyTracker
 		{
 			return;
 		}
-		// Al morir, los objetos que desaparecen van a la retrieval y no son gasto de supplies.
-		// El coste de la muerte es la tarifa fija (Death fee) que suma el plugin al detectar la muerte.
+		// On death, items that disappear go to retrieval and are not supply costs.
+		// The cost of dying is the flat fee (Death fee) that the plugin adds when a death is detected.
 	}
 
 	/**
-	 * Convierte ítems a familias/unidades. Con register=true guarda precio unitario
-	 * y categoría de cada familia (solo al empezar: es lo traído del banco).
+	 * Converts items into families/units. With register=true, stores unit price
+	 * and category for each family (only on start: what was brought from the bank).
 	 */
 	private Map<String, Long> toUnits(Map<Integer, Long> combined, boolean register)
 	{
@@ -194,7 +194,7 @@ public class SupplyTracker
 
 			if (register)
 			{
-				// Precio por unidad: se toma de la variante con más dosis (la más líquida en el GE)
+				// Unit price: taken from the highest-dose variant (the most liquid on the GE)
 				if (dose >= bestDose.getOrDefault(fam, 0))
 				{
 					bestDose.put(fam, dose);

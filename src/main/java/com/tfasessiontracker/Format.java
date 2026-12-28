@@ -2,7 +2,7 @@ package com.tfasessiontracker;
 
 import java.util.Locale;
 
-/** Formato corto de GP y tiempos para el panel/overlay. */
+/** Compact formatting for GP and durations in the panel/overlay. */
 public final class Format
 {
 	private Format()
@@ -28,7 +28,7 @@ public final class Format
 		return sign + a;
 	}
 
-	/** Cantidad compacta: 90000 -> 90k, 1500000 -> 1.5M. */
+	/** Compact quantity: 90000 -> 90k, 1500000 -> 1.5M. */
 	public static String qty(long q)
 	{
 		if (q >= 1_000_000L)
@@ -42,7 +42,7 @@ public final class Format
 		return String.valueOf(q);
 	}
 
-	/** Igual que gp() pero con 2 decimales en millones (para que la resta loot - gastos cuadre). */
+	/** Same as gp(), but with 2 decimal places in millions (so loot minus costs reconciles visually). */
 	public static String gpPrecise(long v)
 	{
 		String sign = v < 0 ? "-" : "";
@@ -74,7 +74,7 @@ public final class Format
 			: String.format(Locale.US, "%d:%02d", m, s);
 	}
 
-	/** "8:50.40" o "1:08:50.40" -> milisegundos. 0 si no se puede leer. */
+	/** "8:50.40" or "1:08:50.40" -> milliseconds. 0 if unparseable. */
 	public static long parseGameTime(String s)
 	{
 		if (s == null)
@@ -107,7 +107,7 @@ public final class Format
 		}
 	}
 
-	/** 1380000 -> "23 min" (redondeando hacia arriba). */
+	/** 1380000 -> "23 min" (rounded up). */
 	public static String minutes(long ms)
 	{
 		long m = (Math.max(0, ms) + 59_999) / 60_000;

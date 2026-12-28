@@ -1,19 +1,19 @@
 package com.tfasessiontracker;
 
 /**
- * Clasifica cada tick como activo, AFK o pausa según el tiempo sin input (ratón/teclado):
- * - Menos que el umbral AFK                    -> activo
- * - Entre el umbral AFK y el umbral de pausa   -> AFK (tiempo perdido)
- * - Más que el umbral de pausa                 -> pausa (te fuiste del PC; no es tiempo perdido)
+ * Classifies each tick as active, AFK, or break based on idle time (no mouse/keyboard input):
+ * - Below the AFK threshold                       -> active
+ * - Between the AFK threshold and break threshold -> AFK (wasted time)
+ * - At or above the break threshold               -> break (away from PC; not counted as wasted time)
  *
- * Al cruzar cada umbral, el tramo inactivo anterior se reclasifica entero, para que
- * todo el periodo sin input cuente en un solo sitio (sin trocitos de "activo" o "AFK" sueltos).
+ * When crossing each threshold, the previous idle stretch is reclassified in full so that
+ * the entire period without input counts in a single bucket (with no leftover "active" or "AFK" slivers).
  */
 public class AfkTracker
 {
 	public static final class Result
 	{
-		/** Pueden ser negativos cuando se reclasifica tiempo ya contado. */
+		/** May be negative when previously counted time is reclassified. */
 		public final long activeMs;
 		public final long afkMs;
 		public final long breakMs;
@@ -32,7 +32,7 @@ public class AfkTracker
 	}
 
 	private State state = State.ACTIVE;
-	/** AFK acumulado en el tramo inactivo actual (para pasarlo a pausa si se alarga). */
+	/** AFK time accumulated in the current idle stretch (to reclassify as break if it continues). */
 	private long stretchAfkMs;
 
 	public Result tick(long idleMs, long elapsedMs, long afkThresholdMs, long breakThresholdMs)
@@ -46,13 +46,13 @@ public class AfkTracker
 			case BREAK:
 				if (state == State.ACTIVE)
 				{
-					// salto directo (raro): el tiempo de espera contado como activo pasa a pausa
+					// direct jump (rare): idle wait time previously counted as active moves to break
 					long retro = Math.max(0, breakThresholdMs - elapsedMs);
 					r = new Result(-retro, 0, retro + elapsedMs);
 				}
 				else if (state == State.AFK)
 				{
-					// el AFK de este tramo se reclasifica entero como pausa
+					// the AFK time in this stretch is reclassified in full as a break
 					r = new Result(0, -stretchAfkMs, stretchAfkMs + elapsedMs);
 				}
 				else
@@ -70,7 +70,7 @@ public class AfkTracker
 				}
 				else
 				{
-					// desde AFK (o volviendo de pausa sin input, caso raro) sigue sumando AFK
+					// from AFK (or returning from break with no input, rare) keep adding AFK time
 					r = new Result(0, elapsedMs, 0);
 					stretchAfkMs += elapsedMs;
 				}

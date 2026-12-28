@@ -11,13 +11,13 @@ import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.util.ImageUtil;
 
-/** Celebración a pantalla completa (sobre el viewport del juego) al romper el dry personal. */
+/** Full-screen celebration (over the game viewport) when breaking a personal dry streak. */
 public class CelebrationOverlay extends Overlay
 {
 	private final Client client;
 	private final TfaSessionConfig config;
 
-	/** Banner "BYE DRYS!" con la placa vacía (el texto se dibuja en cada celebración). */
+	/** "BYE DRYS!" banner with an empty plaque (text is drawn on each celebration). */
 	private BufferedImage banner;
 	private boolean bannerLoaded;
 
@@ -34,7 +34,7 @@ public class CelebrationOverlay extends Overlay
 		setMovable(false);
 	}
 
-	/** Solo se muestran los drys: al detectar el cofre aún no se sabe qué purple es. */
+	/** Only dry streaks are shown: when the chest is detected, which purple it is isn't known yet. */
 	public void play(int dryAt)
 	{
 		this.dryAt = dryAt;
@@ -58,7 +58,7 @@ public class CelebrationOverlay extends Overlay
 			}
 			catch (Exception e)
 			{
-				banner = null; // se usa la versión solo con texto
+				banner = null; // fall back to the text-only version
 			}
 		}
 		return banner;

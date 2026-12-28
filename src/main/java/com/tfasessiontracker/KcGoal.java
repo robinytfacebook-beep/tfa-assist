@@ -1,6 +1,6 @@
 package com.tfasessiontracker;
 
-/** Meta de KC del día y proyección a tu ritmo actual. */
+/** Daily KC goal and projection at your current pace. */
 public final class KcGoal
 {
 	public final int goal;
@@ -8,9 +8,9 @@ public final class KcGoal
 	public final int left;
 	public final int percent;
 	public final boolean reached;
-	/** Tiempo estimado para los KC que faltan (tiempo medio por KC). 0 si no hay datos. */
+	/** Estimated time for the remaining KCs (average time per KC). 0 if no data. */
 	public final long timeLeftMs;
-	/** Neto estimado que harás con los KC que faltan. */
+	/** Estimated net profit from the remaining KCs. */
 	public final long netLeft;
 
 	private KcGoal(int goal, int done, long avgKcMs, long netPerKc)

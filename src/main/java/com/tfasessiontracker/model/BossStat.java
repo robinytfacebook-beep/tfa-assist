@@ -1,6 +1,6 @@
 package com.tfasessiontracker.model;
 
-/** Estadística histórica de un jefe. */
+/** Historical statistics for a boss. */
 public class BossStat
 {
 	public long totalMs;

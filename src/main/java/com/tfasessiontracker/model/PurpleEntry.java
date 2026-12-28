@@ -1,18 +1,18 @@
 package com.tfasessiontracker.model;
 
-/** Un purple registrado: quién, qué y tras cuántos KC de dry. */
+/** A recorded purple drop: who received it, what item it was, and after how many dry KC. */
 public class PurpleEntry
 {
 	public long timeMs;
 	public String date;
 	public String item;
-	/** Nombre del jugador que lo recibió (puede ser null si no se sabe). */
+	/** Name of the player who received it (may be null if unknown). */
 	public String who;
-	/** true si lo recibiste tú. */
+	/** true if you received it. */
 	public boolean personal;
-	/** KC sin purple personal que llevabas, contando este KC. */
+	/** Personal dry KC streak at the time of the drop, including this KC. */
 	public int personalDryAt;
-	/** KC sin purple de equipo, contando este KC. */
+	/** Team dry KC streak at the time of the drop, including this KC. */
 	public int teamDryAt;
 	public Integer kcTotal;
 }

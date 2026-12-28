@@ -16,9 +16,9 @@ import java.awt.geom.RoundRectangle2D;
 import javax.swing.JComponent;
 
 /**
- * Barra de la meta de KC animada: segmentos redondeados (uno por KC), relleno en degradado,
- * brillo que recorre la parte completada y el siguiente KC parpadeando.
- * Se anima repintándose desde un Timer del panel; todo depende de la hora, sin estado.
+ * Animated KC goal bar: rounded segments (one per KC), gradient fill,
+ * sweeping sheen across the completed portion, and a pulsing next KC.
+ * Animates via repaints driven by a panel Timer; fully stateless and time-based.
  */
 public class GoalBar extends JComponent
 {
@@ -58,7 +58,7 @@ public class GoalBar extends JComponent
 		}
 	}
 
-	/** Estático para poder generar vistas previas sin Swing. */
+	/** Static so previews can be rendered without Swing. */
 	public static void paintBar(Graphics2D g, int w, int h, int goal, int done, long now, Font font)
 	{
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -66,12 +66,12 @@ public class GoalBar extends JComponent
 		boolean reached = done >= goal;
 		float arc = h;
 
-		// fondo
+		// background
 		Shape track = new RoundRectangle2D.Float(0, 0, w - 1, h - 1, arc, arc);
 		g.setColor(BG);
 		g.fill(track);
 
-		// segmentos (si hay pocos KC se ve uno por KC; si hay muchos, barra continua)
+		// segments (one per KC for small goals; continuous bar for larger goals)
 		boolean segmented = goal <= 30;
 		float gap = segmented ? 2f : 0f;
 		float segW = segmented ? (w - gap * (goal - 1)) / goal : w;
@@ -92,13 +92,13 @@ public class GoalBar extends JComponent
 				{
 					g.setPaint(new GradientPaint(0, 0, a, filledW, 0, b));
 					g.fill(seg);
-					// reflejo superior
+					// top highlight
 					g.setColor(new Color(255, 255, 255, 60));
 					g.fill(new RoundRectangle2D.Float(x + 1, 2, Math.max(0, segW - 2), (h - 3) * 0.4f, 4, 4));
 				}
 				else if (i == filled && !reached)
 				{
-					// siguiente KC: parpadeo suave
+					// next KC: gentle pulse
 					float pulse = 0.25f + 0.25f * (float) Math.sin(now / 260.0);
 					g.setColor(new Color(FILL_B.getRed(), FILL_B.getGreen(), FILL_B.getBlue(), (int) (255 * pulse)));
 					g.fill(seg);
@@ -117,7 +117,7 @@ public class GoalBar extends JComponent
 			g.fill(new RoundRectangle2D.Float(0, 1, fw, h - 3, arc, arc));
 		}
 
-		// brillo que recorre la parte completada
+		// sheen sweeping across the completed portion
 		if (filled > 0)
 		{
 			float fillW = segmented ? filled * (segW + gap) - gap : w * filled / (float) goal;
@@ -132,12 +132,12 @@ public class GoalBar extends JComponent
 		}
 		g.setClip(oldClip);
 
-		// borde
+		// border
 		g.setStroke(new BasicStroke(1f));
 		g.setColor(reached ? new Color(0xFFC83C) : new Color(0xA64DFF));
 		g.draw(track);
 
-		// texto "8/15" centrado sobre una etiqueta oscura, para que se lea aunque pase el brillo
+		// "8/15" label centered in a dark pill so it stays legible as the sheen passes over
 		if (font != null)
 		{
 			String t = reached ? "DONE!" : done + "/" + goal;

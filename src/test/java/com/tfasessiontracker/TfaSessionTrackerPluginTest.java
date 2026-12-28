@@ -4,8 +4,8 @@ import net.runelite.client.RuneLite;
 import net.runelite.client.externalplugins.ExternalPluginManager;
 
 /**
- * Lanzador de desarrollo: abre RuneLite con el plugin ya cargado.
- * Ejecutar con ./gradlew run o desde el IDE (main).
+ * Development launcher: opens RuneLite with the plugin already loaded.
+ * Run with ./gradlew run or from the IDE (main).
  */
 public class TfaSessionTrackerPluginTest
 {

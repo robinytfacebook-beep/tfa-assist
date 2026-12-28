@@ -13,7 +13,7 @@ It starts on its own when you log in. No setup is needed: the lobby, the raid ro
 - While in a raid: `▶ In raid 12:00 · -73k`.
 
 **Applicants tab (Party gear):**
-- Automatically opens the **TFA Tracker** sidebar on the **Applicants** tab when you open the TFA Party Board (`Applicants` or `Members` tab) or when someone applies to your party, and switches back to **Session** on raid entry.
+- Automatically opens the **TFA Assist** sidebar on the **Applicants** tab when you open the TFA Party Board (`Applicants` or `Members` tab) or when someone applies to your party, and switches back to **Session** on raid entry.
 - Click any applicant's or party member's name chip to switch between their 9 visible worn gear slots (icons, item names, slot/value tooltips, combat level, KC) and their last 5 lobby messages in ascending order (`[0]`–`[4]`).
 - Toggle **Auto-open Applicants tab** or preview with **Test applicants** under *Party gear* in plugin settings.
 
@@ -39,12 +39,12 @@ After **CLICK HERE TO PLAY**, a short notice appears at the top of the screen: *
 - **Team dry:** completed KC in a row without a purple **for anyone** (you included).
 - Global: never reset by day or session, only by a purple. Saved immediately (`state.json`).
 - Purple log with item, player, dry count and date. **Edit dry** to enter the dry you had before installing the plugin.
-- **Purple detection by chest (before opening anything):** TFA chests are NPCs with "mine / not mine" variants. If the **unique chest** (north platform, purple braziers) appears and **none of the normal chests is yours**, the purple is **yours** (whoever gets the unique has no normal chest). Backup: your loot and the game message (`<player> found something special: <item>`, verified). If the player is you, it ends your dry; otherwise only the team dry.
+- **Purple detection by chest (before opening anything):** TFA chests are NPCs with "mine / not mine" variants visible in the reward vault. The plugin only inspects already-visible vault chest NPCs (no hidden data): if the **unique chest** (north platform, purple braziers) is visible and **none of the normal chests is yours**, the purple is **yours** (whoever gets the unique has no normal chest). Backup: your loot and the game message (`<player> found something special: <item>`, verified). If the player is you, it ends your dry; otherwise only the team dry.
 
 ## "BYE DRYS!" celebration
 As soon as the plugin sees that the unique chest is yours (it appears a moment after the normal chests; you have no normal chest of your own), before you open anything, a banner animation (bounce, glow, light sweep, crystal shards) shows `Dry 31 → 0` and plays an original sound (`bye-drys.wav`), or your own WAV file. The item name is not shown because the chest has not been opened yet. Use the **Test celebration** switch (Goals & records) or the button in Details → Dry & purples to preview it.
 
-**Custom sound:** turn on **Choose custom sound** (Goals & records) and pick a **WAV** file from your PC (max 5 MB). It is copied to `~/.runelite/tfa-session-tracker/custom-sound.wav` and *Sound* switches to **Custom**. Set *Sound* back to **Default** to use the built-in sound.
+**Custom sound:** turn on **Choose custom sound** (Goals & records) and pick a **WAV** file from your PC (max 5 MB). It is copied to the plugin's RuneLite data directory (`custom-sound.wav`) and *Sound* switches to **Custom**. Set *Sound* back to **Default** to use the built-in sound.
 
 ## How it calculates
 - **Supplies:** compares inventory + equipment + **rune pouch** when entering the raid with what disappears. Potions are counted by dose. Only items brought from the bank cost GP; supplies given by the raid count as free. Coins, gear and other items are never counted as costs. If many things disappear at once (3+ supply types, more than 20 bolts/arrows or more than 100 runes of one type in the same instant), it is a death or a transfer, not consumption, so it is ignored.
@@ -59,8 +59,9 @@ As soon as the plugin sees that the unique chest is yours (it appears a moment a
 `icon.png` (48×72) in the repository root is the Plugin Hub icon.
 
 ## Data
+Stored inside RuneLite's managed plugin directory via the `Filepath` API (`getPluginDirectory()`):
 ```
-~/.runelite/tfa-session-tracker/<account id>/
+<runelite-plugin-dir>/<account id>/
   day-2026-11-29.json   one file per day
   state.json            dry streaks, purple log, boss records
 ```

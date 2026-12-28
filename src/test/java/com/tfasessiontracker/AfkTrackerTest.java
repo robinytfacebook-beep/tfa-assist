@@ -5,11 +5,11 @@ import org.junit.Test;
 
 public class AfkTrackerTest
 {
-	private static final long T = 600; // un tick
+	private static final long T = 600; // one tick
 	private static final long AFK = 60_000;
 	private static final long BREAK = 15 * 60_000;
 
-	/** Simula ms de inactividad y devuelve [activo, afk, pausa] acumulados. */
+	/** Simulates ms of inactivity and returns accumulated [active, afk, break]. */
 	private static long[] idle(AfkTracker t, long ms, long[] acc)
 	{
 		for (long idle = T; idle <= ms; idle += T)
@@ -53,7 +53,7 @@ public class AfkTrackerTest
 	{
 		AfkTracker t = new AfkTracker();
 		long[] a = idle(t, 2 * 60_000, new long[3]);
-		AfkTracker.Result r = t.tick(0, T, AFK, BREAK); // vuelve a mover el ratón
+		AfkTracker.Result r = t.tick(0, T, AFK, BREAK); // starts moving the mouse again
 		a[0] += r.activeMs;
 		idle(t, 2 * 60_000, a);
 		assertEquals(4 * 60_000, a[1]);

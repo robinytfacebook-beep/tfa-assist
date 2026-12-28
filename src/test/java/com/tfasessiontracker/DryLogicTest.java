@@ -34,8 +34,8 @@ public class DryLogicTest
 		kc(st);
 		RaidRecord r = kc(st);
 		PurpleEntry e = DryLogic.onTeamPurple(st, r, "Rondache", "Nutri", "d", 0);
-		assertEquals(2, st.personalDry); // tu dry sigue
-		assertEquals(0, st.teamDry);     // el de equipo se reinicia
+		assertEquals(2, st.personalDry); // your dry streak continues
+		assertEquals(0, st.teamDry);     // the team streak resets
 		assertEquals(2, e.teamDryAt);
 		kc(st);
 		assertEquals(3, st.personalDry);
@@ -75,9 +75,9 @@ public class DryLogicTest
 		TrackerState st = new TrackerState();
 		kc(st);
 		RaidRecord r = new RaidRecord();
-		DryLogic.onPersonalPurple(st, r, "Obligator", "Yo", "d", 0); // mensaje del juego
+		DryLogic.onPersonalPurple(st, r, "Obligator", "Yo", "d", 0); // game message
 		DryLogic.onKcCompleted(st, r);
-		assertNull(DryLogic.onPersonalPurple(st, r, "Obligator", "Yo", "d", 0)); // loot: no se duplica
+		assertNull(DryLogic.onPersonalPurple(st, r, "Obligator", "Yo", "d", 0)); // loot: not duplicated
 		assertEquals(0, st.personalDry);
 		assertEquals(0, st.teamDry);
 		assertEquals(1, st.purples.size());
@@ -109,14 +109,14 @@ public class DryLogicTest
 		TrackerState st = new TrackerState();
 		kc(st);
 		kc(st);
-		RaidRecord r = kc(st); // 3 KC sin purple -> personalDry=3, teamDry=3
+		RaidRecord r = kc(st); // 3 KC without a purple -> personalDry=3, teamDry=3
 		assertEquals(3, st.personalDry);
-		// Cofre único sin cofre propio: aún no se abre, item == null
+		// Unique chest without own chest: not opened yet, item == null
 		PurpleEntry e = DryLogic.onPersonalPurple(st, r, null, "Yo", "d", 0);
 		assertEquals(0, st.personalDry);
 		assertEquals(0, st.teamDry);
 		assertEquals(3, e.personalDryAt);
-		// Después al abrir el cofre llega el mensaje/loot con el nombre del ítem: no se duplica la celebración ni la entrada
+		// Later when opening the chest, the message/loot arrives with the item name: neither the celebration nor the entry is duplicated
 		assertNull(DryLogic.onPersonalPurple(st, r, "Obligator", "Yo", "d", 1));
 		assertEquals(1, st.purples.size());
 	}

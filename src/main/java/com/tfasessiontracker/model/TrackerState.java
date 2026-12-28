@@ -6,33 +6,33 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Estado general que NO depende del día y sobrevive a cerrar/abrir RuneLite (state.json):
- * contadores de dry, registro de purples, récords por jefe y raid en curso.
+ * General state that does NOT depend on the day and persists across RuneLite restarts (state.json):
+ * dry counters, purple log, per-boss records, and in-progress raid.
  */
 public class TrackerState
 {
-	/** KC completados seguidos sin que TÚ recibas un purple. Solo se reinicia con un purple tuyo. */
+	/** Consecutive completed KC without YOU receiving a purple. Only resets on your own purple. */
 	public int personalDry;
-	/** KC completados seguidos sin purple para NADIE del equipo. Se reinicia con cualquier purple. */
+	/** Consecutive completed KC without a purple for ANYONE on the team. Resets on any purple. */
 	public int teamDry;
 	public int longestPersonalDry;
 	public int longestTeamDry;
-	/** KC de TFA completados registrados por el plugin (todas las sesiones). */
+	/** Total completed TFA KC recorded by the plugin (all sessions). */
 	public int totalKc;
 
-	/** Historial de purples (tuyos y del equipo), del más antiguo al más reciente. */
+	/** Purple history (personal and team), ordered oldest to newest. */
 	public List<PurpleEntry> purples = new ArrayList<>();
 
-	/** Récords por jefe (clave en minúsculas). */
+	/** Records per boss (lowercase key). */
 	public Map<String, BossStat> bossStats = new HashMap<>();
-	/** KC completo más rápido (ms). 0 = sin datos. */
+	/** Fastest full KC (ms). 0 = no data. */
 	public long bestRaidMs;
 
-	/** Raid en curso cuando se guardó por última vez (para retomarla si se cerró el cliente). */
+	/** Raid in progress when last saved (to resume it if the client closed). */
 	public RaidRecord inProgress;
 	public long lastSeenMs;
 
-	/** Versiones antiguas guardaban un único contador; se migra a personalDry al cargar. */
+	/** Older versions stored a single counter; migrated to personalDry on load. */
 	@Deprecated
 	public Integer dryStreak;
 }

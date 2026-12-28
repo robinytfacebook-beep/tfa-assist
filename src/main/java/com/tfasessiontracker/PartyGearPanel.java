@@ -36,11 +36,11 @@ import net.runelite.client.util.AsyncBufferedImage;
 import net.runelite.client.util.ImageUtil;
 
 /**
- * Vista de aplicantes a la party de TFA al estilo del inspector de ToB:
- * - Chips clicables con el nombre (y KC) para alternar entre aplicantes.
- * - Tarjeta con resumen (nivel de combate, KC, estado Nearby/Cached y valor visible).
- * - Lista de los 9 slots visibles de equipo con iconos reales del juego.
- * - Últimos 5 mensajes en el lobby en orden ascendente [0]..[4].
+ * ToB-inspector-style view for TFA party applicants:
+ * - Clickable chips showing name (and KC) to switch between applicants.
+ * - Summary card (combat level, KC, Nearby/Cached status, and visible value).
+ * - List of the 9 visible equipment slots with real in-game icons.
+ * - Last 5 lobby messages in ascending order [0]..[4].
  */
 public class PartyGearPanel extends JPanel
 {
@@ -485,7 +485,7 @@ public class PartyGearPanel extends JPanel
 		}
 	}
 
-	/** FlowLayout que calcula correctamente la altura al hacer wrap dentro de un BoxLayout vertical. */
+	/** FlowLayout that correctly computes wrapped height inside a vertical BoxLayout. */
 	private static final class WrapPanel extends JPanel
 	{
 		private final int hgap;

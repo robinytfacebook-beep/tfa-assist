@@ -21,9 +21,9 @@ import java.awt.image.BufferedImage;
 import java.util.Random;
 
 /**
- * Animación "BYE DRYS!" usando la imagen del banner (bye-drys-banner.png, con la placa vacía).
- * El dry y el purple se escriben dentro de la placa en cada celebración.
- * Java2D puro: todo se calcula a partir del tiempo transcurrido, sin estado entre frames.
+ * "BYE DRYS!" animation using the banner image (bye-drys-banner.png, with an empty plaque).
+ * The dry streak and purple are drawn inside the plaque on each celebration.
+ * Pure Java2D: everything is computed from elapsed time, with no state between frames.
  */
 public final class CelebrationPainter
 {
@@ -35,7 +35,7 @@ public final class CelebrationPainter
 	};
 	private static final int PARTICLES = 110;
 
-	// Placa del banner, como fracción del tamaño de la imagen
+	// Banner plaque, as a fraction of the image dimensions
 	private static final float PLAQUE_CX = 0.5054f;
 	private static final float PLAQUE_CY = 0.7683f;
 	private static final float PLAQUE_W = 0.383f;
@@ -46,7 +46,7 @@ public final class CelebrationPainter
 	}
 
 	/**
-	 * @param banner imagen del banner (si es null se dibuja una versión solo con texto)
+	 * @param banner banner image (if null, a text-only fallback is drawn)
 	 */
 	public static void paint(Graphics2D g, int w, int h, long t, long total, int dryAt, String item, Font base,
 		BufferedImage banner)
@@ -67,14 +67,14 @@ public final class CelebrationPainter
 		float cx = w / 2f;
 		float cy = h * 0.42f;
 
-		// Fondo oscurecido con un halo morado
+		// Darkened background with a purple halo
 		float r = Math.max(w, h) * 0.8f;
 		g.setPaint(new RadialGradientPaint(new Point2D.Float(cx, cy), r,
 			new float[]{0f, 0.45f, 1f},
 			new Color[]{new Color(70, 10, 120, 110), new Color(20, 0, 40, 120), new Color(0, 0, 0, 160)}));
 		g.fillRect(0, 0, w, h);
 
-		// Destello inicial (flash)
+		// Initial flash
 		if (t < 250)
 		{
 			float f = 1 - t / 250f;
@@ -94,7 +94,7 @@ public final class CelebrationPainter
 			paintTextOnly(g, w, cx, cy, t, dryAt, item, base);
 		}
 
-		paintShards(g, w, h, t, true); // algunos cristales por delante para dar profundidad
+		paintShards(g, w, h, t, true); // a few shards in front for depth
 		g.setComposite(old);
 	}
 
@@ -109,14 +109,14 @@ public final class CelebrationPainter
 			bw = bh * banner.getWidth() / banner.getHeight();
 		}
 
-		// Entrada con rebote, balanceo al principio y "respiración" después
+		// Bounce entrance, initial wobble, and gentle "breathing" afterward
 		float pop = easeOutBack(Math.min(1f, t / 700f));
 		float breathe = t > 700 ? 1f + 0.018f * (float) Math.sin((t - 700) / 260.0) : 1f;
 		float scale = Math.max(0.01f, (0.25f + 0.75f * pop) * breathe);
 		double rot = t < 2000 ? Math.sin(t / 120.0) * 0.045 * (1 - t / 2000.0) : 0;
 		float popAlpha = Math.min(1f, t / 180f);
 
-		// Halo que late detrás del banner
+		// Pulsing halo behind the banner
 		float pulse = 0.55f + 0.45f * (float) Math.sin(t / 220.0);
 		float gr = bw * 0.55f * scale;
 		g.setPaint(new RadialGradientPaint(new Point2D.Float(cx, cy), Math.max(1f, gr),
@@ -134,11 +134,11 @@ public final class CelebrationPainter
 
 		g.drawImage(banner, 0, 0, (int) bw, (int) bh, null);
 
-		// Barrido de luz sobre el banner (entre 0.9 s y 1.7 s, y otro suave a los 3.2 s)
+		// Light sweep across the banner (between 0.9 s and 1.7 s, plus a softer one at 3.2 s)
 		paintShine(g, banner, (int) bw, (int) bh, t, 900, 800);
 		paintShine(g, banner, (int) bw, (int) bh, t, 3200, 900);
 
-		// Texto dinámico dentro de la placa
+		// Dynamic text inside the plaque
 		if (t > 650)
 		{
 			float p = easeOutCubic(Math.min(1f, (t - 650) / 450f));
@@ -161,7 +161,7 @@ public final class CelebrationPainter
 		Graphics2D b = buf.createGraphics();
 		b.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 		b.drawImage(banner, 0, 0, bw, bh, null);
-		b.setComposite(AlphaComposite.SrcIn); // solo donde hay banner
+		b.setComposite(AlphaComposite.SrcIn); // only where the banner is opaque
 		float x = -bw * 0.4f + p * bw * 1.8f;
 		float band = bw * 0.18f;
 		b.setPaint(new GradientPaint(x - band, 0, new Color(255, 255, 255, 0), x, 0, new Color(255, 255, 255, 170), true));
@@ -178,11 +178,11 @@ public final class CelebrationPainter
 		float maxW = bw * PLAQUE_W * 0.94f;
 		float size = bh * PLAQUE_H * 1.05f;
 
-		// Si la fuente no tiene la flecha, se usa ">" para que no salga un cuadrito
+		// If the font lacks the arrow glyph, fall back to ">" to avoid a missing-glyph box
 		String arrow = base.canDisplay('\u2192') ? " \u2192 " : " > ";
 		String left = "Dry " + dryAt + arrow;
 		String zero = "0";
-		// Solo los drys: el aviso sale antes de abrir el cofre, así que no se sabe qué purple es
+		// Dry count only: this overlay triggers before opening the chest, so the purple item isn't known yet
 		String right = "";
 
 		Font f = base.deriveFont(Font.BOLD, size);
@@ -204,7 +204,7 @@ public final class CelebrationPainter
 		drawOutlined(g, right, f, x, baseline, new Color(0xF2EEF8));
 	}
 
-	/** Dibuja texto con contorno oscuro y devuelve la x final. */
+	/** Draws text with a dark outline and returns the ending x coordinate. */
 	private static float drawOutlined(Graphics2D g, String s, Font f, float x, float y, Color fill)
 	{
 		if (s.isEmpty())
@@ -241,7 +241,7 @@ public final class CelebrationPainter
 		g.setTransform(at);
 	}
 
-	/** Cristales morados y plateados que estallan desde el centro y caen. */
+	/** Purple and silver shards that burst from the center and fall. */
 	private static void paintShards(Graphics2D g, int w, int h, long t, boolean front)
 	{
 		Random rnd = new Random(front ? 7 : 42);
@@ -263,7 +263,7 @@ public final class CelebrationPainter
 			{
 				continue;
 			}
-			// estallido con freno + gravedad
+			// burst with drag + gravity
 			float drag = (float) (1 - Math.exp(-lt * 2.2)) / 2.2f;
 			float x = cx + (float) Math.cos(ang) * speed * drag;
 			float y = cy + (float) Math.sin(ang) * speed * drag + 140 * lt * lt;
@@ -285,7 +285,7 @@ public final class CelebrationPainter
 		g.setTransform(at);
 	}
 
-	/** Versión de respaldo si no se pudo cargar la imagen. */
+	/** Fallback version if the banner image could not be loaded. */
 	private static void paintTextOnly(Graphics2D g, int w, float cx, float cy, long t, int dryAt, String item, Font base)
 	{
 		float size = Math.max(28f, Math.min(72f, w * 0.10f));

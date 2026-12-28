@@ -108,9 +108,9 @@ public class TfaSessionTrackerPlugin extends Plugin
 	private KcProgressOverlay kcProgressOverlay;
 	@Inject
 	private ConfigManager configManager;
-	/** El aviso de meta ya salió en este inicio de sesión. */
+	/** Goal reminder has already been shown during this login session. */
 	private boolean reminderShown;
-	/** Ticks seguidos ya dentro del juego (sin la pantalla de bienvenida) antes de mostrar el aviso. */
+	/** Consecutive ticks fully in-game (past the welcome screen) before showing the reminder. */
 	private int inGameTicks;
 	@Inject
 	private Gson gson;
@@ -145,10 +145,10 @@ public class TfaSessionTrackerPlugin extends Plugin
 	private DaySession today;
 	@Getter
 	private TrackerState state;
-	/** Raid en curso (null si no estás en una). */
+	/** Raid currently in progress (null if not inside one). */
 	@Getter
 	private RaidRecord current;
-	/** Raid a la que se atribuye el loot que entra (cofre o wheelbarrow). */
+	/** Raid that incoming loot is attributed to (chest or wheelbarrow). */
 	private RaidRecord lootTarget;
 	private long lootWindowUntil;
 
@@ -165,47 +165,47 @@ public class TfaSessionTrackerPlugin extends Plugin
 	private int lastBankTick = -100;
 	private boolean dirty;
 	private long lastSaveMs;
-	/** Detección del cofre: raid asociada, primer tick con cofre único y estabilidad del cofre normal. */
+	/** Read-only vault chest tracking: associated raid, first tick an already-visible unique chest NPC appeared, and normal chest stability. */
 	private RaidRecord chestTrackedRaid;
 	private int chestFirstSeenTick = -1;
 	private int mineConsecutiveTicks;
 	private boolean sawMyNormalChest;
 	private int noChestTicks;
-	/** Última celebración real (para no celebrar dos veces el mismo purple). */
+	/** Timestamp of the last real celebration (prevents celebrating the same purple twice). */
 	private long lastCelebrationMs;
-	/** Tiempo oficial de la raid si llegó antes que el mensaje de KC. */
+	/** Official raid time if it arrived before the KC chat message. */
 	private long pendingRaidOfficialMs;
-	/** Tick en que murió Ocellus P3 (espera el mensaje oficial de KC antes de usar respaldo). */
+	/** Tick when Ocellus P3 died (waits for the official KC message before falling back). */
 	private int pendingFinalBossDeathTick = -1;
-	/** Última raid cuyo popup de KC ya se mostró o quedó en cola; popup diferido si está sonando "BYE DRYS!". */
+	/** Last raid whose KC popup was shown or queued; deferred popup if "BYE DRYS!" is playing. */
 	private RaidRecord kcPopupShownRaid;
 	private boolean pendingKcPopup;
 	private int pendingKcDone;
 	private int pendingKcGoal;
-	/** Jefes muertos esperando su tiempo oficial (registro -> tick de la muerte). */
+	/** Defeated bosses waiting for their official time (record -> death tick). */
 	private final Map<BossRecord, Integer> pendingBossKills = new java.util.LinkedHashMap<>();
-	/** jugador -> tick de su última muerte contada (evita contar dos veces la misma muerte). */
+	/** player -> tick of their last counted death (prevents double-counting the same death). */
 	private final Map<String, Integer> teamDeathTicks = new HashMap<>();
-	/** Detección automática de la raid: estás en la instancia a la que entraste desde el lobby. */
+	/** Automatic raid detection: true while in the instance entered from the lobby. */
 	private boolean inTfaInstance;
 	private Location lastLocation = Location.OUTSIDE;
 	private boolean chestDecided;
-	/** IDs de cofres cercanos (para el overlay de debug). */
+	/** Nearby chest IDs (for the debug overlay). */
 	@Getter
 	private volatile String nearbyChests = "";
-	/** Retomar la raid guardada en el primer tick (al hacer login el jugador aún no está cargado). */
+	/** Resume saved raid on the first tick (the local player is not yet loaded at login). */
 	private boolean pendingResume;
 
-	/** Día que se está viendo en el panel (null = hoy). */
+	/** Day currently displayed in the panel (null = today). */
 	private volatile String viewDate;
 	private volatile DaySession viewedDay;
 
-	// Para el overlay
+	// For the overlay
 	@Getter
 	private volatile DayStats lastStats;
 	@Getter
 	private volatile int currentRegion = -1;
-	/** Copia del último KC completado (para el overlay). */
+	/** Copy of the last completed KC (for the overlay). */
 	@Getter
 	private volatile RaidRecord lastRaid;
 	@Getter
@@ -217,7 +217,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		return configManager.getConfig(TfaSessionConfig.class);
 	}
 
-	// ------------------------------------------------------------------ ciclo de vida
+	// ------------------------------------------------------------------ lifecycle
 
 	@Override
 	protected void startUp()
@@ -228,7 +228,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 		catch (Exception e)
 		{
-			log.warn("No se pudo obtener el directorio del plugin", e);
+			log.warn("Could not obtain the plugin directory", e);
 		}
 		valuator = new LootValuator(itemManager, config);
 		supplyTracker = new SupplyTracker(itemManager, valuator);
@@ -315,7 +315,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		{
 			return;
 		}
-		// Interruptores que funcionan como botones: hacen la acción y se apagan solos
+		// Toggles that act as buttons: perform the action and reset themselves to false
 		if ("testCelebration".equals(e.getKey()) && "true".equals(e.getNewValue()))
 		{
 			configManager.setConfiguration(TfaSessionConfig.GROUP, "testCelebration", false);
@@ -351,7 +351,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 		if ("soundChoice".equals(e.getKey()) && e.getNewValue() != null)
 		{
-			// vista previa al elegir un sonido
+			// preview when selecting a sound
 			final TfaSessionConfig.SoundChoice choice = config.soundChoice();
 			final int vol = config.celebrationVolume();
 			executor.execute(() -> SoundPlayer.play(audioPlayer, pluginDir, vol, choice));
@@ -371,7 +371,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		});
 	}
 
-	/** Carga los datos de la cuenta conectada (cada cuenta tiene su carpeta). */
+	/** Loads data for the logged-in account (each account has its own folder). */
 	private void initAccount()
 	{
 		long hash = client.getAccountHash();
@@ -403,9 +403,9 @@ public class TfaSessionTrackerPlugin extends Plugin
 	}
 
 	/**
-	 * Si cerraste RuneLite justo después de un KC sin recoger el loot (wheelbarrow),
-	 * el último KC vuelve a aceptar loot durante la ventana configurada. Así un purple
-	 * recogido después del reinicio sigue reiniciando el dry.
+	 * If RuneLite was closed right after a KC before claiming loot (wheelbarrow),
+	 * re-arm the loot window for the last KC so a purple claimed after restarting
+	 * still resets the dry streak.
 	 */
 	private void rearmLootWindow()
 	{
@@ -420,9 +420,9 @@ public class TfaSessionTrackerPlugin extends Plugin
 	}
 
 	/**
-	 * Versiones anteriores sumaban como pérdida el valor de todo lo que desaparecía al morir
-	 * (objetos que van a la retrieval), lo que podía dar -4M por una muerte. El coste correcto es
-	 * la tarifa fija de wipe: si la raid no se completó y moriste, se cobra la tarifa; si se completó, nada.
+	 * Earlier versions counted the value of every item that disappeared on death
+	 * (items moved to item retrieval) as a loss, which could show -4M for a single death.
+	 * The actual cost is the flat wipe fee: charged if the raid wiped with a death, 0 if completed.
 	 */
 	private void fixLegacyDeathCosts(DaySession day)
 	{
@@ -438,9 +438,9 @@ public class TfaSessionTrackerPlugin extends Plugin
 	}
 
 	/**
-	 * La única pérdida por muerte es la tarifa de wipe: 500k (config) si la raid fue un wipe, 0 si no.
-	 * Se aplica en cada carga, así corrige datos de versiones que sumaban otras cosas
-	 * (valor de objetos o coins que salían del inventario).
+	 * The only death loss is the wipe fee: 500k (configurable) if the raid was a wipe, 0 otherwise.
+	 * Applied on every load to repair records from earlier versions that counted other things
+	 * (item values or coins leaving the inventory).
 	 */
 	private boolean fixLegacyDeathCost(RaidRecord r)
 	{
@@ -448,7 +448,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		boolean wasWiped = r.wiped;
 		if (!r.wiped && !r.completed && r.abandoned && r.deaths > 0 && r.deathLoss > 0)
 		{
-			r.wiped = true; // dato antiguo: murió y la raid terminó sin completarse
+			r.wiped = true; // legacy record: died and raid ended without completing
 		}
 		r.deathLoss = r.wiped ? config.deathFee() : 0;
 		r.feeModel = true;
@@ -457,7 +457,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		return before != r.deathLoss || wasWiped != r.wiped;
 	}
 
-	/** Arregla state.json de versiones anteriores o incompleto. */
+	/** Fixes legacy or incomplete state.json files. */
 	@SuppressWarnings("deprecation")
 	private void migrateState()
 	{
@@ -479,7 +479,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 	}
 
-	/** Si el cliente se cerró en plena raid, retómala o ciérrala como abandonada. */
+	/** If the client closed mid-raid, either resume it or close it as abandoned. */
 	private void resumeInProgress()
 	{
 		RaidRecord r = state.inProgress;
@@ -493,10 +493,10 @@ public class TfaSessionTrackerPlugin extends Plugin
 		if (recent && today.date.equals(r.day) && location() == Location.RAID)
 		{
 			current = r;
-			// El presupuesto original se perdió: lo que llevas ahora pasa a ser el presupuesto.
+			// Original supply baseline was lost: treat currently carried items as the new baseline.
 			supplyTracker.start(lastCombined);
 			bossTracker.reset();
-			log.debug("Raid retomada tras reinicio del cliente");
+			log.debug("Raid resumed after client restart");
 			return;
 		}
 		if (!r.completed)
@@ -516,7 +516,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		dirty = true;
 	}
 
-	// ------------------------------------------------------------------ tick principal
+	// ------------------------------------------------------------------ main tick
 
 	@Subscribe
 	public void onGameTick(GameTick e)
@@ -576,7 +576,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 			}
 		}
 
-		// --- estado de la raid (no transicionar en ticks de carga sin jugador local)
+		// --- raid state (do not transition on loading ticks with no local player)
 		if (localPlayer != null)
 		{
 			if (loc == Location.RAID)
@@ -685,8 +685,8 @@ public class TfaSessionTrackerPlugin extends Plugin
 			inTfaInstance = instance;
 			return Location.RAID;
 		}
-		// Detección automática: si pasaste del lobby a una instancia, estás en la raid
-		// (todas sus salas, sin importar su región) hasta que salgas de la instancia.
+		// Auto-detection: once you enter an instance from the lobby, treat all its rooms
+		// as part of the raid regardless of region ID until you leave the instance.
 		if (instance && (inTfaInstance || lastLocation == Location.LOBBY))
 		{
 			inTfaInstance = true;
@@ -742,7 +742,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		long now = System.currentTimeMillis();
 		if (current == null)
 		{
-			// KC detectado sin haber visto el inicio (regiones sin configurar, por ejemplo)
+			// KC detected without seeing the raid start (e.g. unconfigured regions)
 			current = new RaidRecord();
 			current.day = today.date;
 			current.startMs = now;
@@ -774,7 +774,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 		else if (kcTotal != null && kcPopupShownRaid != current)
 		{
-			// Si el respaldo corrió antes del mensaje oficial de KC, asegura mostrar el popup al llegar el KC real
+			// If the fallback fired before the official KC message, ensure the popup shows when real KC arrives
 			triggerKcPopup(current);
 		}
 		if (kcTotal != null)
@@ -835,11 +835,11 @@ public class TfaSessionTrackerPlugin extends Plugin
 		{
 			r.abandoned = true;
 			r.endMs = now;
-			// La raid te sacó poco después de morir: murió todo el equipo -> tarifa de wipe (una vez)
+			// Ejected from the raid shortly after dying: team wipe -> apply wipe fee (once)
 			if (!r.wiped && r.deaths > 0 && lastDeathMs > 0 && now - lastDeathMs <= TfaConstants.WIPE_WINDOW_MS)
 			{
 				r.wiped = true;
-				r.deathLoss = config.deathFee(); // tarifa fija por wipe, una sola vez
+				r.deathLoss = config.deathFee(); // flat wipe fee, charged once
 				if (config.chatSummary())
 				{
 					chatMessageManager.queue(QueuedMessage.builder()
@@ -887,7 +887,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		refreshPanel();
 	}
 
-	/** "TFA #4 · 31:05 · +4.2M neto · Hoy: 4 KC · +39.3M" en el chat del juego. */
+	/** Sends a summary line like "TFA #4 · 31:05 · +4.2M net · Today: 4 KC, +39.3M" to game chat. */
 	private void sendChatSummary(RaidRecord r)
 	{
 		if (!config.chatSummary())
@@ -940,7 +940,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		current.teamSize = Math.max(current.teamSize, Math.max(1, n));
 	}
 
-	// ------------------------------------------------------------------ eventos del juego
+	// ------------------------------------------------------------------ game events
 
 	@Subscribe
 	public void onItemContainerChanged(ItemContainerChanged e)
@@ -953,7 +953,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		if (id == TfaConstants.BANK)
 		{
 			lastBankTick = client.getTickCount();
-			// Si abres el banco, lo que entre al inventario ya no es loot
+			// Opening the bank means newly added inventory items are no longer raid loot
 			if (lootTarget != null && lootTarget != current)
 			{
 				lootTarget = null;
@@ -967,7 +967,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		onCarriedItemsChanged();
 	}
 
-	/** Cambian las runas del rune pouch o los varbits de cofres de la bóveda. */
+	/** Rune pouch runes or already-visible vault chest varbits changed (read-only). */
 	@Subscribe
 	public void onVarbitChanged(VarbitChanged e)
 	{
@@ -1005,7 +1005,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		return false;
 	}
 
-	/** Inventario, equipo o rune pouch cambiaron: actualiza supplies y loot. */
+	/** Inventory, equipment, or rune pouch changed: update supplies and loot. */
 	private void onCarriedItemsChanged()
 	{
 		Map<Integer, Long> now = combined();
@@ -1114,7 +1114,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 		if (msg.startsWith(TfaConstants.LEAVE_MESSAGE))
 		{
-			// Saliste de la raid: se cierra al momento (completada, abandonada o wipe)
+			// Left the raid: close immediately (completed, abandoned, or wipe)
 			if (current != null)
 			{
 				finishRaid(System.currentTimeMillis());
@@ -1140,7 +1140,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 		else if (e.getActor() instanceof Player)
 		{
-			// Un compañero murió: no se muestra, pero la raid deja de ser clean
+			// A teammate died: not shown individually, but the raid is no longer clean
 			countTeamDeath(e.getActor().getName());
 		}
 		else if (e.getActor() instanceof NPC)
@@ -1148,13 +1148,13 @@ public class TfaSessionTrackerPlugin extends Plugin
 			NPC npc = (NPC) e.getActor();
 			int npcId = npc.getId();
 			String name = npc.getName();
-			// Ignora transiciones de fase (Ocellus P1/P2, intro, pet) para no cerrar la raid antes de tiempo
+			// Ignore phase transitions (Ocellus P1/P2, intro, pet) to avoid closing the raid prematurely
 			if (!TfaConstants.isNonFinalOcellus(npcId))
 			{
 				BossRecord killed = bossTracker.onDeath(name, System.currentTimeMillis());
 				if (killed != null)
 				{
-					// Se espera el "Challenge complete" del juego para usar el tiempo oficial
+					// Wait for the in-game "Challenge complete" message to use the official time
 					pendingBossKills.put(killed, client.getTickCount());
 				}
 				if (TfaConstants.isFinalBossDeath(npcId, bossTracker.isFinalBoss(name))
@@ -1175,7 +1175,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 	}
 
-	/** Evento del Loot Tracker oficial. Si RuneLite soporta TFA, este loot es el más fiable. */
+	/** Official Loot Tracker event. If RuneLite supports TFA, this loot source is the most reliable. */
 	@Subscribe
 	public void onLootReceived(LootReceived e)
 	{
@@ -1218,19 +1218,19 @@ public class TfaSessionTrackerPlugin extends Plugin
 	{
 		if (current == null || client.getTickCount() - lastDeathTick < 5)
 		{
-			return; // evita contar dos veces (chat + ActorDeath)
+			return; // avoid double-counting (chat + ActorDeath)
 		}
 		lastDeathTick = client.getTickCount();
 		current.deaths++;
 		Player me = client.getLocalPlayer();
 		countTeamDeath(me != null ? me.getName() : "you");
 		lastDeathMs = System.currentTimeMillis();
-		// Morir dentro de la raid es gratis; la tarifa solo se paga si muere todo el equipo (wipe)
+		// Dying inside the raid is free; the fee is only charged on a full team wipe
 		supplyTracker.beginDeathWindow();
 		saveAsync();
 	}
 
-	/** Cuenta una muerte de cualquier jugador del equipo dentro de la raid (para saber si fue clean). */
+	/** Counts a death by any team member inside the raid (used to determine if it was clean). */
 	private void countTeamDeath(String name)
 	{
 		if (current == null || current.completed || name == null)
@@ -1279,23 +1279,26 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 	}
 
-	// ------------------------------------------------------------------ dry y purples
+	// ------------------------------------------------------------------ dry streaks and purples
 
 	/**
-	 * Al completar un KC suma 1 a los contadores de dry, salvo que en esta raid ya se haya visto
-	 * un purple (entonces quedan en 0). Solo se ejecuta una vez por raid.
+	 * Increments dry counters when a KC is completed, unless a purple was already seen
+	 * in this raid (in which case they remain at 0). Runs once per raid.
 	 */
 	private void countDry(RaidRecord r)
 	{
 		DryLogic.onKcCompleted(state, r);
 	}
 
-	/** Recibiste un purple: reinicia dry personal y de equipo y lo registra. */
+	/**
+	 * Personal purple detected (from already-visible vault chest NPCs, chat, or loot):
+	 * resets personal and team dry streaks and records the entry.
+	 */
 	private void markPersonalPurple(RaidRecord r, String item)
 	{
 		if (r == null)
 		{
-			r = lootTarget != null ? lootTarget : lastCompleted(); // nunca sin raid: evita contar dos veces
+			r = lootTarget != null ? lootTarget : lastCompleted(); // never null: prevents double-counting
 		}
 		Player me = client.getLocalPlayer();
 		PurpleEntry e = DryLogic.onPersonalPurple(state, r, item, me != null ? me.getName() : null,
@@ -1307,13 +1310,13 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 	}
 
-	/** Animación "BYE DRYS!" + sonido. */
+	/** "BYE DRYS!" animation + sound. */
 	void celebrate(int dryAt)
 	{
 		celebrate(dryAt, false);
 	}
 
-	/** Una sola celebración por purple: si ya se celebró hace poco, no se repite. */
+	/** One celebration per purple: skip if one played recently. */
 	private void celebrate(int dryAt, boolean test)
 	{
 		long now = System.currentTimeMillis();
@@ -1338,7 +1341,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 	}
 
-	/** Botón "Test KC popup" en la configuración. */
+	/** "Test KC popup" button in config. */
 	void testKcPopup()
 	{
 		clientThread.invokeLater(() ->
@@ -1349,7 +1352,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		});
 	}
 
-	// ------------------------------------------------------------------ aplicantes de party (equipo visible)
+	// ------------------------------------------------------------------ party applicants (strictly read-only, local visible gear & board inspection)
 
 	private boolean isPartyBoardOpen()
 	{
@@ -1372,6 +1375,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		});
 	}
 
+	/** Strictly read-only, local polling of visible party board widgets and nearby player gear. */
 	private void pollPartyApplicants(Location loc, long now)
 	{
 		if (loc == Location.RAID)
@@ -1443,6 +1447,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 	}
 
+	/** Reads visible party board widget rows locally without modifying game state (strictly read-only). */
 	private List<PartyApplicantTracker.ParsedRow> readBoardRows(int panelId, int listId, int containerId)
 	{
 		Widget subPanel = client.getWidget(panelId);
@@ -1494,6 +1499,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 	}
 
+	/** Reads visible equipped items of nearby applicants locally (strictly read-only). */
 	private Map<String, List<PartyApplicant.GearItem>> scanNearbyApplicantGear()
 	{
 		Map<String, List<PartyApplicant.GearItem>> out = new HashMap<>();
@@ -1620,8 +1626,9 @@ public class TfaSessionTrackerPlugin extends Plugin
 	}
 
 	/**
-	 * Elige un sonido WAV mediante Filepath.Chooser y lo copia a ~/.runelite/tfa-session-tracker/custom-sound.wav.
-	 * Solo se lee esa copia (dentro de la carpeta de RuneLite). Se ejecuta en el hilo de Swing.
+	 * Lets the user choose a WAV file via Filepath.Chooser and copies it to
+	 * ~/.runelite/tfa-session-tracker/custom-sound.wav. Only that copy (inside the RuneLite
+	 * directory) is ever read. Runs on the Swing thread.
 	 */
 	private void chooseCustomSound()
 	{
@@ -1651,7 +1658,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 		catch (Exception ex)
 		{
-			log.warn("No se pudo comprobar el tamaño del sonido", ex);
+			log.warn("Could not check sound file size", ex);
 			return;
 		}
 		if (!SoundPlayer.isPlayable(src))
@@ -1678,24 +1685,24 @@ public class TfaSessionTrackerPlugin extends Plugin
 				}
 				src.copyTo(dst, StandardCopyOption.REPLACE_EXISTING);
 				configManager.setConfiguration(TfaSessionConfig.GROUP, "soundChoice", TfaSessionConfig.SoundChoice.CUSTOM);
-				SoundPlayer.play(audioPlayer, pluginDir, config.celebrationVolume(), true); // vista previa
+				SoundPlayer.play(audioPlayer, pluginDir, config.celebrationVolume(), true); // preview
 			}
 			catch (Exception ex)
 			{
-				log.warn("No se pudo copiar el sonido", ex);
+				log.warn("Could not copy sound file", ex);
 				SwingUtilities.invokeLater(() -> javax.swing.JOptionPane.showMessageDialog(panel,
 					"Could not save the sound file.", "TFA Assist", javax.swing.JOptionPane.WARNING_MESSAGE));
 			}
 		});
 	}
 
-	/** Botón "Probar celebración" del panel. */
+	/** "Test celebration" button in the panel. */
 	void testCelebration()
 	{
 		clientThread.invokeLater(() -> celebrate(state != null ? Math.max(1, state.personalDry) : 23, true));
 	}
 
-	/** Un compañero recibió un purple: reinicia solo el dry de equipo. */
+	/** A teammate received a purple: resets only the team dry streak. */
 	private void markTeamPurple(RaidRecord r, String who, String item)
 	{
 		if (DryLogic.onTeamPurple(state, r, item, who, today.date, System.currentTimeMillis()) != null)
@@ -1704,8 +1711,9 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 	}
 
-	// ------------------------------------------------------------------ cofre de la sala de recompensas
+	// ------------------------------------------------------------------ reward room chests (strictly read-only inspection of already-visible vault chest NPCs)
 
+	/** Resets local read-only vault chest tracking state for the given raid (or clears it if null). */
 	private void resetChestTracking(RaidRecord tracked)
 	{
 		chestTrackedRaid = tracked;
@@ -1717,13 +1725,14 @@ public class TfaSessionTrackerPlugin extends Plugin
 	}
 
 	/**
-	 * Detecta el purple por los cofres (son NPCs):
-	 * - Si aparece el cofre del único (plataforma norte) hay purple en el equipo.
-	 * - Si además NO hay ningún cofre normal "mío", el purple es TUYO
-	 *   (quien recibe el único no tiene cofre normal; por eso no puedes abrir ninguno).
-	 * - Si hay cofre único y sí tienes cofre propio, el purple es de un compañero.
-	 * Se espera {@link ChestLogic#SETTLE_TICKS} ticks desde que aparece el cofre único para que
-	 * los varbits y los demás cofres se estabilicen antes de decidir.
+	 * Strictly read-only inspection of already-visible in-game vault chest NPCs
+	 * (does NOT read any hidden or pre-vault data):
+	 * - If the unique chest NPC is visible on the north platform, the team rolled a purple.
+	 * - If there is also NO normal "mine" chest NPC visible, the purple belongs to YOU
+	 *   (the unique recipient has no normal chest and cannot open one).
+	 * - If both the unique chest and your own normal chest are visible, a teammate rolled it.
+	 * Waits {@link ChestLogic#SETTLE_TICKS} ticks after the unique chest appears so the
+	 * already-visible chest NPC states and varbits settle before deciding.
 	 */
 	private void scanRewardChests()
 	{
@@ -1797,7 +1806,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		{
 			if (chestFirstSeenTick < 0)
 			{
-				chestFirstSeenTick = client.getTickCount(); // tick en que apareció el cofre ÚNICO
+				chestFirstSeenTick = client.getTickCount(); // tick when the already-visible unique chest NPC appeared
 			}
 		}
 		else
@@ -1810,8 +1819,8 @@ public class TfaSessionTrackerPlugin extends Plugin
 		{
 			case MINE:
 				chestDecided = true;
-				log.debug("Cofre único y ningún cofre propio: purple tuyo");
-				markPersonalPurple(target, null); // ¡celebración ya, antes de abrir nada!
+				log.debug("Unique vault chest visible with no normal personal chest: personal purple");
+				markPersonalPurple(target, null); // celebrate as soon as the visible chest settles, before opening
 				break;
 			case TEAM:
 				chestDecided = true;
@@ -1821,11 +1830,11 @@ public class TfaSessionTrackerPlugin extends Plugin
 				}
 				break;
 			default:
-				// WAIT: se vuelve a mirar en el siguiente tick o cuando aparezca otro cofre
+				// WAIT: re-check on the next tick or when another chest NPC updates
 		}
 	}
 
-	/** Resumen corto para el overlay de debug: "yours 16735 · others 7 · unique no · own 0". */
+	/** Short summary for the debug overlay: "yours 16735 · others 7 · unique no · own 0". */
 	private static String summarizeChests(String ids, boolean mine, boolean unique, int ownChestVarbit)
 	{
 		if (ids.isEmpty())
@@ -1856,7 +1865,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 			+ " · own " + ownChestVarbit;
 	}
 
-	/** Reacciona en cuanto aparece o cambia un cofre, sin esperar al siguiente tick. */
+	/** Read-only reaction as soon as an already-visible vault chest NPC spawns or transforms, without waiting for the next tick. */
 	@Subscribe
 	public void onNpcSpawned(net.runelite.api.events.NpcSpawned e)
 	{
@@ -1887,7 +1896,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 			|| TfaConstants.CHEST_NOT_MINE.contains(id);
 	}
 
-	/** ID real del NPC: los cofres cambian de variante (mío / no mío / oculto) según el jugador. */
+	/** Effective transformed ID of an already-visible vault chest NPC (read-only; chests show mine / not-mine / hidden variants per player). */
 	private static int chestId(NPC npc)
 	{
 		NPCComposition base = npc.getComposition();
@@ -1899,7 +1908,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		return transformed != null ? transformed.getId() : npc.getId();
 	}
 
-	/** Si el purple se detectó por el cofre (sin saber el objeto), completa el nombre al recibir el loot. */
+	/** If the purple was detected from the already-visible vault chest (item unknown yet), fill in the name when loot arrives. */
 	private void fillPurpleItem(String item)
 	{
 		for (int i = state.purples.size() - 1; i >= 0; i--)
@@ -1917,7 +1926,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 	}
 
-	/** Igual para un purple de equipo detectado por el cofre: el mensaje del juego aporta quién y qué. */
+	/** Same for a team purple detected from the already-visible vault chest: the game message fills in who and what. */
 	private void fillTeamPurple(String who, String item)
 	{
 		for (int i = state.purples.size() - 1; i >= 0; i--)
@@ -1939,7 +1948,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 	}
 
-	/** Mensaje del juego anunciando un purple (tuyo o de otro). */
+	/** In-game message announcing a purple (personal or teammate). */
 	private void onPurpleMessage(String who, String item)
 	{
 		RaidRecord target = current != null ? current : lootTarget;
@@ -1948,7 +1957,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 			&& Text.sanitize(who).equalsIgnoreCase(Text.sanitize(me.getName()));
 		if (mine)
 		{
-			// El loot real lo confirma addLoot; si el mensaje llega antes, lo registramos ya y rellenamos el ítem
+			// Real loot confirms via addLoot; if the message arrives first, record it now and fill in the item
 			markPersonalPurple(target, item);
 			fillPurpleItem(item);
 		}
@@ -1973,8 +1982,8 @@ public class TfaSessionTrackerPlugin extends Plugin
 	}
 
 	/**
-	 * Al entrar al juego (unos segundos después, cuando ya se ve la pantalla), si no hay meta de KC
-	 * para hoy, muestra un aviso corto. Una vez por día; vuelve a salir si cambia el día.
+	 * Shortly after logging in (once the game view is visible), shows a brief reminder if no
+	 * KC goal is set for today. Shown once per login; resets on day rollover.
 	 */
 	private void maybeRemindGoal()
 	{
@@ -1982,7 +1991,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		{
 			return;
 		}
-		// Esperar a que pulses "CLICK HERE TO PLAY": mientras se ve la pantalla de bienvenida no se cuenta
+		// Wait until "CLICK HERE TO PLAY" is dismissed: ticks on the welcome screen do not count
 		if (welcomeScreenOpen() || client.getLocalPlayer() == null)
 		{
 			inGameTicks = 0;
@@ -2005,14 +2014,14 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 	}
 
-	/** Pantalla de bienvenida ("CLICK HERE TO PLAY", interfaz 378). */
+	/** Welcome screen ("CLICK HERE TO PLAY", interface 378). */
 	private boolean welcomeScreenOpen()
 	{
 		Widget w = client.getWidget(TfaConstants.WELCOME_SCREEN_GROUP, 0);
 		return w != null && !w.isHidden();
 	}
 
-	/** Para el overlay. */
+	/** Used by the overlay. */
 	int getGoalKc()
 	{
 		DaySession d = today;
@@ -2020,8 +2029,8 @@ public class TfaSessionTrackerPlugin extends Plugin
 	}
 
 	/**
-	 * Borra una raid del historial de hoy (por ejemplo, una con datos incorrectos).
-	 * Si era un KC completado, se renumeran los KC del día. El dry no se toca.
+	 * Deletes a raid from today's history (e.g., one with bad data).
+	 * If it was a completed KC, remaining KCs for the day are renumbered. Dry streaks are untouched.
 	 */
 	void deleteRaid(long startMs)
 	{
@@ -2049,7 +2058,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		});
 	}
 
-	/** Meta de KC de hoy, puesta desde el panel. */
+	/** Today's KC goal, set from the panel. */
 	void setGoalKc(int kc)
 	{
 		clientThread.invokeLater(() ->
@@ -2064,7 +2073,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		});
 	}
 
-	/** Ajuste manual desde el panel (por ejemplo para cargar tu dry de antes de instalar el plugin). */
+	/** Manual override from the panel (e.g., to enter your dry streak from before installing the plugin). */
 	void setDry(int personal, int team)
 	{
 		clientThread.invokeLater(() ->
@@ -2082,9 +2091,9 @@ public class TfaSessionTrackerPlugin extends Plugin
 		});
 	}
 
-	// ------------------------------------------------------------------ récords por jefe
+	// ------------------------------------------------------------------ boss records
 
-	/** "Challenge complete: X. Duration: T": aplica el tiempo oficial al jefe X y registra la kill. */
+	/** "Challenge complete: X. Duration: T": applies the official time to boss X and records the kill. */
 	private void onOfficialBossTime(String bossName, long ms)
 	{
 		RaidRecord r = current != null ? current : lootTarget;
@@ -2104,7 +2113,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 		if (rec == null)
 		{
-			// no se vio el combate (por ejemplo, el plugin se abrió a mitad): se añade igual
+			// fight was not observed (e.g. plugin enabled mid-fight): record it anyway
 			long now = System.currentTimeMillis();
 			rec = new BossRecord(bossName, now - ms);
 			rec.endMs = now;
@@ -2130,7 +2139,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 			|| x.contains(y) || y.contains(x));
 	}
 
-	/** Si el tiempo oficial no llega, se registra la kill con el tiempo propio. */
+	/** If the official time never arrives, record the kill with our own tracked duration. */
 	private void flushPendingBossKills(boolean all)
 	{
 		if (pendingBossKills.isEmpty())
@@ -2153,7 +2162,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 	}
 
-	/** "Total completion time: T": tiempo oficial de la raid (también para el récord). */
+	/** "Total completion time: T": official raid duration (also used for PB tracking). */
 	private void onOfficialRaidTime(long ms)
 	{
 		RaidRecord r = current != null ? current : lootTarget;
@@ -2173,7 +2182,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 		else
 		{
-			pendingRaidOfficialMs = ms; // llegó antes que el mensaje de KC
+			pendingRaidOfficialMs = ms; // arrived before the KC message
 		}
 		saveAsync();
 	}
@@ -2198,7 +2207,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 		if (config.bossChat())
 		{
-			// Mensaje corto: "Bork 2:04" y, si es récord, " · New PB!"
+			// Short message: "Bork 2:04" and, if a PB, " · New PB!"
 			ChatMessageBuilder b = new ChatMessageBuilder()
 				.append(ChatColorType.HIGHLIGHT)
 				.append(rec.name)
@@ -2211,7 +2220,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 	}
 
-	/** Inventario + equipo + runas del rune pouch combinados (id canónico -> cantidad). */
+	/** Combined inventory + equipment + rune pouch runes (canonical ID -> quantity). */
 	private Map<Integer, Long> combined()
 	{
 		Map<Integer, Long> map = new HashMap<>();
@@ -2225,7 +2234,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		return map;
 	}
 
-	/** ids de ítems ya comprobados: true si es un rune pouch (normal, divine, locked...). */
+	/** Cached item IDs: true if it is a rune pouch (regular, divine, locked, etc.). */
 	private final Map<Integer, Boolean> pouchIdCache = new HashMap<>();
 
 	private boolean hasRunePouch(ItemContainer inv)
@@ -2257,8 +2266,8 @@ public class TfaSessionTrackerPlugin extends Plugin
 	}
 
 	/**
-	 * Lee las runas del rune pouch desde los varbits (igual que el overlay oficial de RuneLite).
-	 * Así el gasto de runas al usar hechizos, thralls, vengeance, etc. se cuenta como cualquier supply.
+	 * Reads rune pouch contents from varbits (same approach as RuneLite's official overlay)
+	 * so runes spent on spells, thralls, vengeance, etc. are tracked like any other supply.
 	 */
 	private void addRunePouch(Map<Integer, Long> map)
 	{
@@ -2298,7 +2307,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 	}
 
-	// ------------------------------------------------------------------ guardado
+	// ------------------------------------------------------------------ persistence
 
 	private void saveAsync()
 	{
@@ -2320,7 +2329,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		});
 	}
 
-	/** Guardado síncrono (al cerrar el cliente o apagar el plugin). */
+	/** Synchronous save (on client shutdown or plugin disable). */
 	private void saveNow()
 	{
 		if (storage == null || today == null || state == null)
@@ -2341,7 +2350,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 
 	// ------------------------------------------------------------------ panel
 
-	/** Recalcula y empuja los datos al panel. Llamar en el client thread. */
+	/** Recomputes and pushes view data to the panel. Must be called on the client thread. */
 	void refreshPanel()
 	{
 		if (today == null || panel == null)
@@ -2384,7 +2393,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		});
 	}
 
-	/** Llamado desde el panel. null = hoy. */
+	/** Called from the panel. null = today. */
 	void selectViewDay(String date)
 	{
 		if (storage == null)
@@ -2412,8 +2421,8 @@ public class TfaSessionTrackerPlugin extends Plugin
 			{
 				return;
 			}
-			// Se reinician KC, neto, tiempos e historial de hoy. El dry, los purples y los récords
-			// están en state.json y no se tocan. La meta de KC de hoy se conserva.
+			// Resets today's KC, net profit, times, and history. Dry streaks, purples, and records
+			// live in state.json and are untouched. Today's KC goal is kept.
 			int goal = today.goalKc;
 			today = new DaySession(today.date);
 			today.goalKc = goal;
@@ -2475,7 +2484,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 		catch (Exception ex)
 		{
-			log.warn("Error exportando CSV", ex);
+			log.warn("Error exporting CSV", ex);
 		}
 	}
 
@@ -2486,7 +2495,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 
 	private static BufferedImage buildIcon()
 	{
-		// Icono de la barra lateral a juego con el del Plugin Hub (libro fracturado sobre fondo morado)
+		// Sidebar icon matching the Plugin Hub artwork (fractured book on purple background)
 		try
 		{
 			BufferedImage icon = net.runelite.client.util.ImageUtil.loadImageResource(TfaSessionTrackerPlugin.class, "nav-icon.png");
@@ -2497,7 +2506,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 		}
 		catch (Exception ignored)
 		{
-			// si no carga, se dibuja el icono simple de abajo
+			// fall back to drawing the simple icon below
 		}
 		BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D g = img.createGraphics();

@@ -1,26 +1,27 @@
 package com.tfasessiontracker;
 
 /**
- * Decide de quién es el purple mirando los cofres de la sala de recompensas (son NPCs):
- * - Cofre único (plataforma norte) + NINGÚN cofre normal tuyo  -> purple TUYO
- *   (quien recibe el único no tiene cofre normal; por eso no puedes abrir ninguno)
- * - Cofre único + tu cofre normal                               -> purple de un compañero
- * - Sin cofre único                                              -> se sigue esperando
+ * Determines whose purple it is by inspecting only the already-visible in-game vault chest NPCs
+ * in the reward room (no hidden or pre-vault data is accessed):
+ * - Unique chest (north platform) + NO normal chest of yours -> YOUR purple
+ *   (the player receiving the unique has no normal chest, so you cannot open one)
+ * - Unique chest + your normal chest                         -> a teammate's purple
+ * - No unique chest visible                                  -> keep waiting
  *
- * Tanto MINE como TEAM esperan {@link #SETTLE_TICKS} desde que aparece el cofre único:
- * así se evitan falsos positivos (cofres normales que cargan 1 tick más tarde) y falsos negativos
- * (varbit de cofre propio anterior que tarda 1 tick en limpiarse), celebrando ~1.2s tras aparecer
- * el cofre único, antes de abrirlo.
- * Sin dependencias de RuneLite para poder probarlo.
+ * Both MINE and TEAM wait {@link #SETTLE_TICKS} after the unique chest appears:
+ * this avoids false positives (normal chests that finish loading 1 tick later) and false negatives
+ * (a previous personal-chest varbit taking 1 tick to clear), celebrating ~1.2s after the unique
+ * chest becomes visible in the vault, before opening it.
+ * No RuneLite dependencies so it can be unit tested.
  */
 public final class ChestLogic
 {
-	/** Ticks a esperar desde que aparece el cofre único, para que carguen y se estabilicen todos los cofres. */
+	/** Ticks to wait after the unique vault chest NPC becomes visible so all chest NPCs load and settle. */
 	public static final int SETTLE_TICKS = 2;
 
 	public enum Result
 	{
-		/** Aún no se puede decidir (o no hay purple todavía). */
+		/** Cannot decide yet (or no unique chest is visible yet). */
 		WAIT,
 		MINE,
 		TEAM
@@ -31,9 +32,11 @@ public final class ChestLogic
 	}
 
 	/**
-	 * @param unique             se ve el cofre único
-	 * @param mine               se ve tu cofre normal (cerrado o abierto)
-	 * @param ticksSinceUnique   ticks desde que apareció el cofre único (-1 si no se ha visto)
+	 * Decisions are based strictly on already-visible in-game vault chest NPCs (no hidden pre-vault data).
+	 *
+	 * @param unique             the unique vault chest NPC is visible
+	 * @param mine               your normal vault chest NPC is visible (closed or open)
+	 * @param ticksSinceUnique   ticks elapsed since the unique chest NPC became visible (-1 if not yet seen)
 	 */
 	public static Result decide(boolean unique, boolean mine, int ticksSinceUnique)
 	{

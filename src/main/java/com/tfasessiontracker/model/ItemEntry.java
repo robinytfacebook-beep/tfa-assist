@@ -1,6 +1,6 @@
 package com.tfasessiontracker.model;
 
-/** Un ítem de loot con su valoración en el momento de recibirlo. */
+/** A loot item with its valuation at the time it was received. */
 public class ItemEntry
 {
 	public int id;

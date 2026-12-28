@@ -82,7 +82,7 @@ public class PartyApplicantTrackerTest
 		));
 		assertTrue(tracker.updateNearbyGear(nearby, 2000L));
 
-		// Mr Nose se aleja temporalmente -> nearby=false pero gearSeen sigue true y conserva su equipo
+		// Mr Nose walks away temporarily -> nearby=false but gearSeen stays true and cached gear is preserved
 		assertTrue(tracker.updateNearbyGear(Collections.emptyMap(), 3000L));
 		PartyApplicant mrNose = tracker.snapshot().get(0);
 		assertFalse(mrNose.nearby);
@@ -90,7 +90,7 @@ public class PartyApplicantTrackerTest
 		assertEquals(2, mrNose.gear.size());
 		assertEquals(1_630_000_000L, mrNose.totalGearValue);
 
-		// ZLS sale del tablero de aplicantes -> se elimina, Mr Nose se mantiene
+		// ZLS leaves the applicant board -> removed, Mr Nose remains
 		SyncResult r2 = tracker.syncFromBoard(
 			Collections.singletonList(new ParsedRow("Mr Nose", 124, 596, 0)), 4000L);
 		assertTrue(r2.changed);
@@ -111,7 +111,7 @@ public class PartyApplicantTrackerTest
 		List<String> msgs = tracker.snapshot().get(0).messages;
 		assertEquals(Arrays.asList("msg 3", "msg 4", "msg 5", "msg 6", "msg 7"), msgs);
 
-		// Mensaje adicional mientras ya es aplicante
+		// Additional message while already an applicant
 		assertTrue(tracker.recordLobbyMessage("Mr Nose", "Rdps"));
 		assertEquals(Arrays.asList("msg 4", "msg 5", "msg 6", "msg 7", "Rdps"),
 			tracker.snapshot().get(0).messages);

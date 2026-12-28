@@ -5,21 +5,21 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Todo lo que pasó en un intento de TFA. */
+/** Everything that happened during a TFA attempt. */
 public class RaidRecord
 {
-	/** Fecha (yyyy-MM-dd) del día de sesión al que pertenece. */
+	/** Date (yyyy-MM-dd) of the session day this record belongs to. */
 	public String day;
-	/** Número de KC completado dentro del día (0 si no se completó). */
+	/** Completed KC number within the day (0 if not completed). */
 	public int kcDay;
-	/** KC total del juego según el mensaje del chat (puede ser null). */
+	/** Total in-game KC from the chat message (may be null). */
 	public Integer kcTotal;
 	public long startMs;
 	public long endMs;
 	public boolean completed;
-	/** Se salió o se perdió la raid sin completarla. */
+	/** The raid was left or failed without completing it. */
 	public boolean abandoned;
-	/** Se detectó el KC sin haber detectado el inicio (sin datos de tiempo/supplies). */
+	/** KC was detected without detecting the start (no timing/supply data). */
 	public boolean noTiming;
 	public int teamSize = 1;
 
@@ -28,46 +28,46 @@ public class RaidRecord
 	public Map<String, SupplyEntry> supplies = new LinkedHashMap<>();
 
 	public long supplyCost;
-	/** Tus muertes dentro de la raid. */
+	/** Your deaths inside the raid. */
 	public int deaths;
-	/** Muertes de cualquiera del equipo (tú incluido). Solo se usa para saber si la raid fue clean. */
+	/** Deaths by anyone on the team (including you). Used only to determine whether the raid was clean. */
 	public int teamDeaths;
-	/** true si este registro contó las muertes del equipo (los antiguos solo contaban las tuyas). */
+	/** true if this record tracked team deaths (older records only tracked yours). */
 	public boolean teamDeathsTracked;
-	/** Murió todo el equipo y la raid os sacó fuera (se paga la tarifa de wipe). */
+	/** The entire team died and the raid ejected you (wipe fee applies). */
 	public boolean wiped;
 	/**
-	 * true en registros creados con el modelo de coste actual (tarifa fija por wipe).
-	 * Los registros antiguos (false) sumaban el valor de los objetos perdidos al morir y se corrigen al cargar.
+	 * true on records created with the current cost model (flat fee per wipe).
+	 * Older records (false) summed the value of items lost on death and are corrected on load.
 	 */
 	public boolean feeModel;
-	/** Coins que viste salir del inventario tras morir (pago real por la muerte). */
+	/** Coins observed leaving the inventory after dying (actual death fee paid). */
 	public long feePaidObserved;
-	/** La tarifa se puso por la regla del wipe (no por un pago visto); se reemplaza si luego se ve el pago. */
+	/** Fee was set by the wipe rule (not an observed payment); replaced if the actual payment is seen later. */
 	public boolean feeEstimated;
-	/** Valor estimado de lo que desapareció del inventario al morir. */
+	/** Estimated value of items that disappeared from the inventory on death. */
 	public long deathLoss;
 	public long afkMs;
-	/** El loot vino del evento oficial LootReceived (más fiable que el diff de inventario). */
+	/** Loot came from the official LootReceived event (more reliable than the inventory diff). */
 	public boolean authoritativeLoot;
 	public boolean hadUnique;
-	/** Alguien del equipo (tú incluido) recibió un purple en esta raid. */
+	/** Someone on the team (including you) received a purple in this raid. */
 	public boolean teamPurple;
-	/** Los contadores de dry ya se actualizaron con este KC. */
+	/** Whether dry counters have already been updated with this KC. */
 	public boolean dryCounted;
-	/** Este KC fue el más rápido registrado. */
+	/** Whether this KC was the fastest recorded. */
 	public boolean pb;
-	/** Tiempo oficial de la raid ("Total completion time"), 0 si no llegó. */
+	/** Official raid time ("Total completion time"), 0 if not received. */
 	public long officialMs;
 
-	/** Raid completada sin que muriera nadie del equipo. */
+	/** Raid completed with zero team deaths. */
 	public boolean clean()
 	{
 		int all = teamDeathsTracked ? Math.max(teamDeaths, deaths) : deaths;
 		return completed && !wiped && all == 0;
 	}
 
-	/** Alguien del equipo ha muerto ya en esta raid. */
+	/** Whether anyone on the team has died in this raid. */
 	public boolean anyDeath()
 	{
 		return deaths > 0 || teamDeaths > 0;

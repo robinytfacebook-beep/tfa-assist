@@ -6,7 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.audio.AudioPlayer;
 import net.runelite.client.util.Filepath;
 
-/** Reproduce el sonido de celebración mediante AudioPlayer de RuneLite. Llamar fuera del client thread. */
+/** Plays the celebration sound using RuneLite's AudioPlayer. Call off the client thread. */
 @Slf4j
 public final class SoundPlayer
 {
@@ -16,13 +16,13 @@ public final class SoundPlayer
 	{
 	}
 
-	/** Sonido propio del usuario dentro de getPluginDirectory(). */
+	/** User's custom sound inside getPluginDirectory(). */
 	public static Filepath customSoundFile(Filepath pluginDir)
 	{
 		return pluginDir == null ? null : pluginDir.joinSegment("custom-sound.wav");
 	}
 
-	/** Comprueba que un archivo se puede reproducir (cabecera WAV/AIFF/AU). */
+	/** Checks that a file is playable (WAV/AIFF/AU header). */
 	public static boolean isPlayable(Filepath fp)
 	{
 		if (fp == null)
@@ -75,7 +75,7 @@ public final class SoundPlayer
 			&& (header[11] == 'F' || header[11] == 'C');
 	}
 
-	/** Reproduce el sonido elegido en la configuración. */
+	/** Plays the sound chosen in configuration. */
 	public static void play(AudioPlayer audioPlayer, Filepath pluginDir, int volume, TfaSessionConfig.SoundChoice choice)
 	{
 		if (choice == null || choice == TfaSessionConfig.SoundChoice.CUSTOM)
@@ -88,7 +88,7 @@ public final class SoundPlayer
 
 	/**
 	 * @param volume 0-100
-	 * @param custom true = sonido propio del usuario (si no existe o falla, se usa el predeterminado)
+	 * @param custom true = user's custom sound (falls back to default if missing or playback fails)
 	 */
 	public static void play(AudioPlayer audioPlayer, Filepath pluginDir, int volume, boolean custom)
 	{
@@ -106,7 +106,7 @@ public final class SoundPlayer
 			}
 			catch (Exception e)
 			{
-				log.warn("No se pudo reproducir el sonido propio, se usa el predeterminado", e);
+				log.warn("Could not play custom sound, falling back to default", e);
 			}
 		}
 		play(audioPlayer, volume);
@@ -131,7 +131,7 @@ public final class SoundPlayer
 		}
 		catch (Exception e)
 		{
-			log.warn("No se pudo reproducir el sonido {}", res, e);
+			log.warn("Could not play sound {}", res, e);
 		}
 	}
 

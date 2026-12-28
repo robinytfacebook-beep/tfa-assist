@@ -18,8 +18,8 @@ import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 
 /**
- * Aviso corto al terminar cada KC: "KC 6 / 15", la barra animada de la meta y "Keep it up, gamer!".
- * Sale arriba en el centro unos segundos y se va solo.
+ * Brief toast after each completed KC: "KC 6 / 15", the animated goal bar, and "Keep it up, gamer!".
+ * Appears at the top center for a few seconds and dismisses itself.
  */
 public class KcProgressOverlay extends Overlay
 {
@@ -44,7 +44,7 @@ public class KcProgressOverlay extends Overlay
 		setMovable(false);
 	}
 
-	/** @param goal 0 = sin meta (solo se muestra el KC del día) */
+	/** @param goal 0 = no goal (shows today's KC only) */
 	public void show(int done, int goal)
 	{
 		this.done = done;
@@ -57,7 +57,7 @@ public class KcProgressOverlay extends Overlay
 		this.startMs = 0;
 	}
 
-	/** Mensaje de ánimo al completar un KC; solo cambia en el KC exacto que cumple la meta. */
+	/** Encouragement message on KC completion; only changes on the exact KC that reaches the goal. */
 	static String messageFor(int done, int goal)
 	{
 		if (goal > 0 && done == goal)

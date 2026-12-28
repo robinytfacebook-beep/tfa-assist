@@ -1,9 +1,9 @@
 package com.tfasessiontracker.model;
 
-/** Categorías en las que se agrupa el gasto. */
+/** Categories used to group expenses. */
 public enum SupplyCategory
 {
-	// Icono = item id del juego que representa la categoría
+	// Icon = in-game item id representing the category
 	RESTORES("Restores", 3024),      // Super restore(4)
 	BREWS("Brews", 6685),            // Saradomin brew(4)
 	BOLTS("Bolts", 21905),           // Dragon bolts

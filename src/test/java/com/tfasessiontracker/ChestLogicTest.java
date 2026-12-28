@@ -8,7 +8,7 @@ public class ChestLogicTest
 	@Test
 	public void sinCofreUnicoSigueEsperando()
 	{
-		// aunque pasen muchos ticks con solo cofres normales, nunca se da "sin purple" por definitivo
+		// even if many ticks pass with only normal chests, "no purple" is never finalized
 		assertEquals(ChestLogic.Result.WAIT, ChestLogic.decide(false, false, -1));
 		assertEquals(ChestLogic.Result.WAIT, ChestLogic.decide(false, true, -1));
 	}
@@ -16,7 +16,7 @@ public class ChestLogicTest
 	@Test
 	public void unicoQueApareceTardeSinCofrePropioEsTuyo()
 	{
-		// el único aparece después: se espera 2 ticks desde que aparece y entonces es tuyo
+		// the unique appears later: wait 2 ticks after it appears and then it is yours
 		assertEquals(ChestLogic.Result.WAIT, ChestLogic.decide(true, false, 0));
 		assertEquals(ChestLogic.Result.WAIT, ChestLogic.decide(true, false, 1));
 		assertEquals(ChestLogic.Result.MINE, ChestLogic.decide(true, false, 2));
@@ -33,7 +33,7 @@ public class ChestLogicTest
 	@Test
 	public void tuCofreCargaJustoDespuesDelUnico()
 	{
-		// tick 0: único sin tu cofre (espera); tick 1: carga tu cofre (espera estabilización); tick 2: compañero, sin celebración
+		// tick 0: unique without your chest (wait); tick 1: your chest loads (wait to stabilize); tick 2: teammate, no celebration
 		assertEquals(ChestLogic.Result.WAIT, ChestLogic.decide(true, false, 0));
 		assertEquals(ChestLogic.Result.WAIT, ChestLogic.decide(true, true, 1));
 		assertEquals(ChestLogic.Result.TEAM, ChestLogic.decide(true, true, 2));
@@ -42,7 +42,7 @@ public class ChestLogicTest
 	@Test
 	public void varbitViejoDeMiCofreSeLimpiaAntesDeDecidirEsTuyo()
 	{
-		// tick 0: aparece único con varbit residual de cofre propio; ticks 1-2: desaparece -> tuyo
+		// tick 0: unique appears with stale varbit for own chest; ticks 1-2: it clears -> yours
 		assertEquals(ChestLogic.Result.WAIT, ChestLogic.decide(true, true, 0));
 		assertEquals(ChestLogic.Result.WAIT, ChestLogic.decide(true, false, 1));
 		assertEquals(ChestLogic.Result.MINE, ChestLogic.decide(true, false, 2));

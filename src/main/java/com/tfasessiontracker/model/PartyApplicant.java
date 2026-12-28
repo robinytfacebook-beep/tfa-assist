@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Snapshot de un jugador que aplicó a la party de TFA: nombre, estadísticas del tablero,
- * equipo visible puesto y sus últimos mensajes en el lobby.
+ * Snapshot of a player who applied to the TFA party: name, board statistics,
+ * visible equipped gear, and their recent messages in the lobby.
  */
 public class PartyApplicant
 {
@@ -91,7 +91,7 @@ public class PartyApplicant
 		return c;
 	}
 
-	/** Compara solo lo visual (ignorando timestamps) para evitar repintar el panel sin cambios reales. */
+	/** Compares only visual fields (ignoring timestamps) to avoid repainting the panel without real changes. */
 	public boolean visualEquals(PartyApplicant o)
 	{
 		if (o == null)

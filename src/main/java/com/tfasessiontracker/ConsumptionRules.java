@@ -4,14 +4,14 @@ import com.tfasessiontracker.model.SupplyCategory;
 import java.util.Map;
 
 /**
- * Distingue gasto real de supplies de una retirada en bloque (muerte, guardar objetos...).
+ * Distinguishes actual supply consumption from a bulk removal (death, banking/storing items, etc.).
  *
- * Gastar es poco a poco: una dosis, una comida, unos bolts por disparo o las runas de un hechizo.
- * Al morir desaparece mucho de golpe. Un cambio NO es gasto si en ese mismo instante:
- * - desaparecen 3 o más tipos distintos de supplies que no son runas, o
- * - desaparecen más de 20 bolts/flechas/dardos, o
- * - desaparecen más de 100 runas de un tipo.
- * Sin dependencias de RuneLite para poder probarlo.
+ * Consumption happens gradually: a dose, a piece of food, a few bolts per shot, or the runes for a spell.
+ * On death, a lot disappears at once. A change is NOT consumption if in that same instant:
+ * - 3 or more distinct non-rune supply families disappear, or
+ * - more than 20 bolts/arrows/darts disappear, or
+ * - more than 100 runes of a single type disappear.
+ * No RuneLite dependencies so it can be unit tested.
  */
 public final class ConsumptionRules
 {
@@ -24,8 +24,8 @@ public final class ConsumptionRules
 	}
 
 	/**
-	 * @param decreases familia -> unidades que desaparecieron en este cambio
-	 * @param categories familia -> categoría
+	 * @param decreases  family -> units removed in this change
+	 * @param categories family -> category
 	 */
 	public static boolean isBulkRemoval(Map<String, Long> decreases, Map<String, SupplyCategory> categories)
 	{
@@ -36,7 +36,7 @@ public final class ConsumptionRules
 			long n = e.getValue();
 			if (c == SupplyCategory.OTHER)
 			{
-				continue; // coins, equipo, etc.: no cuentan para la regla
+				continue; // coins, gear, etc.: excluded from this rule
 			}
 			if (c == SupplyCategory.RUNES)
 			{

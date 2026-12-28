@@ -8,8 +8,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Tiempos por jefe y ruta. Un jefe empieza con el primer hitsplat sobre él
- * y termina cuando muere. El orden en que aparecen forma la ruta de la raid.
+ * Per-boss timings and route tracking. A boss timer starts on the first hitsplat against it
+ * and ends when it dies. The order in which bosses appear forms the raid route.
  */
 public class BossTracker
 {
@@ -24,7 +24,7 @@ public class BossTracker
 
 	public void reloadConfig(TfaSessionConfig config)
 	{
-		// Jefes fijos dentro del plugin (no editables por el usuario)
+		// Fixed bosses built into the plugin (not user-editable)
 		bossNames = LootValuator.splitLower(TfaConstants.DEFAULT_BOSSES);
 		String f = TfaConstants.DEFAULT_FINAL_BOSS;
 		finalBoss = f == null ? "" : f.trim().toLowerCase(Locale.ROOT);
@@ -39,7 +39,7 @@ public class BossTracker
 		open.clear();
 	}
 
-	/** @return nombre normalizado del jefe o null si no es un jefe de TFA. */
+	/** @return normalized boss name, or null if not a TFA boss. */
 	private String match(String npcName)
 	{
 		if (npcName == null)
@@ -68,7 +68,7 @@ public class BossTracker
 		{
 			if (b.name.equalsIgnoreCase(npcName) && b.finished())
 			{
-				return; // ya lo matamos en esta raid
+				return; // already killed in this raid
 			}
 		}
 		BossRecord rec = new BossRecord(npcName, now);
@@ -76,7 +76,7 @@ public class BossTracker
 		open.put(key, rec);
 	}
 
-	/** @return el registro del jefe que murió (con tiempo cerrado) o null si no era un jefe abierto. */
+	/** @return the record of the boss that died (with end time set), or null if it was not an open boss. */
 	public BossRecord onDeath(String npcName, long now)
 	{
 		String key = match(npcName);
@@ -98,13 +98,13 @@ public class BossTracker
 		return key != null && !finalBoss.isEmpty() && key.equals(finalBoss);
 	}
 
-	/** Clave estable para las estadísticas históricas. */
+	/** Stable key for historical statistics. */
 	public static String statKey(String npcName)
 	{
 		return npcName == null ? "" : npcName.trim().toLowerCase(Locale.ROOT);
 	}
 
-	/** Cierra jefes abiertos (por ejemplo al terminar la raid). */
+	/** Closes any open bosses (for example when the raid ends). */
 	public void closeAll(long now)
 	{
 		for (BossRecord r : open.values())

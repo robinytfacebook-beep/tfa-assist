@@ -6,7 +6,7 @@ import java.util.Locale;
 import net.runelite.api.ItemComposition;
 import net.runelite.client.game.ItemManager;
 
-/** Valora ítems (GE o High Alch) y reconoce los únicos. Llamar en el client thread. */
+/** Values items (GE or High Alch) and identifies uniques. Must be called on the client thread. */
 public class LootValuator
 {
 	private final ItemManager itemManager;
@@ -25,7 +25,7 @@ public class LootValuator
 		uniques = splitLower(TfaConstants.UNIQUES);
 	}
 
-	/** Precio unitario del ítem según la config, sin tener en cuenta únicos. */
+	/** Unit price of the item per config, ignoring unique overrides. */
 	public long price(int itemId)
 	{
 		int id = itemManager.canonicalize(itemId);
@@ -40,7 +40,7 @@ public class LootValuator
 		return itemManager.getItemPrice(id);
 	}
 
-	/** Valor de loot: si es un único sin precio, usa el valor configurado. */
+	/** Loot value: if it is a unique with no price, uses the configured fallback value. */
 	public long lootValue(int itemId, String name)
 	{
 		long p = price(itemId);

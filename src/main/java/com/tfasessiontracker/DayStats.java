@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** Métricas calculadas de un día. Inmutable una vez creada. */
+/** Computed metrics for a single day. Immutable once created. */
 public class DayStats
 {
 	public int kc;
@@ -23,12 +23,12 @@ public class DayStats
 	public long supplyCost;
 	public long deathLoss;
 	public int deaths;
-	/** KC completados sin morir tú. */
+	/** KCs completed without dying. */
 	public int cleanKc;
 	public long profit;
 
 	public final Map<SupplyCategory, Long> categoryCost = new EnumMap<>(SupplyCategory.class);
-	/** categoría -> (familia -> [unidades pagadas, coste, unidades gratis, item id del icono]) */
+	/** category -> (family -> [paid units, cost, free units, icon item id]) */
 	public final Map<SupplyCategory, Map<String, long[]>> categoryItems = new EnumMap<>(SupplyCategory.class);
 
 	public long activeMs;
@@ -37,19 +37,19 @@ public class DayStats
 	public long afkLobbyMs;
 	public long afkOutsideMs;
 
-	/** GP/h neto basado en tiempo de raid. -1 = aún no hay 1 hora de raid (pendiente). */
+	/** Net GP/h based on raid time. -1 = less than 1 hour of raid time recorded (pending). */
 	public long gpPerHour = -1;
-	/** Ritmo usado para estimaciones (AFK, meta): gpPerHour o, si está pendiente, una estimación. */
+	/** Rate used for estimates (AFK, goal): gpPerHour, or an estimate while pending. */
 	public long rateForEstimates;
-	/** Tiempo de raid registrado (KC terminados o abandonados). */
+	/** Recorded raid time (completed or abandoned KCs). */
 	public long raidMs;
-	/** Lo que falta para tener 1 hora de raid y mostrar GP/h. */
+	/** Remaining raid time needed to reach 1 hour and display GP/h. */
 	public long gpPendingMs;
-	/** Neto medio por KC completado. */
+	/** Average net profit per completed KC. */
 	public long netPerKc;
 	public long afkTfaMs;
 	public long breakMs;
-	/** Compatibilidad: igual a gpPerHour (0 si pendiente). */
+	/** Compatibility: equals gpPerHour (0 while pending). */
 	public long gpPerHourActive;
 	public long gpPerHourTotal;
 	public long avgKcMs;
@@ -63,7 +63,7 @@ public class DayStats
 	public RaidRecord fastest;
 	public RaidRecord slowest;
 
-	/** jefe -> [suma ms, kills] */
+	/** boss -> [total ms, kills] */
 	public final Map<String, long[]> bossTimes = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 	public String slowestBoss;
 	public long slowestBossAvg;
@@ -164,8 +164,8 @@ public class DayStats
 		s.afkOutsideMs = day.afkOutsideMs;
 		s.afkMs = day.afkMs();
 
-		// ---- GP/h y neto por KC: solo con raids terminadas (la raid en curso aún no tiene loot)
-		// Cuentan las raids terminadas y también la actual si ya se completó (aún dentro de la sala de cofres)
+		// ---- GP/h and net per KC: only finished raids (the in-progress raid has no loot yet)
+		// Includes finished raids and the current one if already completed (still inside the chest room)
 		long finishedProfit = 0;
 		long completedProfit = 0;
 		List<RaidRecord> finished = new ArrayList<>(day.raids);
@@ -186,7 +186,7 @@ public class DayStats
 				s.raidMs += r.durationMs(now);
 			}
 		}
-		// Neto por KC: solo KC completados (las raids abandonadas no se mezclan)
+		// Net per KC: completed KCs only (abandoned raids are excluded)
 		s.netPerKc = s.kc > 0 ? completedProfit / s.kc : 0;
 		long oneHour = 3_600_000L;
 		double raidHours = s.raidMs / (double) oneHour;
@@ -216,7 +216,7 @@ public class DayStats
 		s.avgKcMs = timedKc > 0 ? kcDuration / timedKc : 0;
 		s.avgSupplyPerKc = s.attempts > 0 ? s.supplyCost / s.attempts : 0;
 
-		// ---- AFK: solo cuenta como pérdida el AFK dentro de TFA (raid + lobby); las pausas largas no
+		// ---- AFK: only AFK time inside TFA (raid + lobby) counts as loss; long breaks do not
 		s.afkTfaMs = day.afkTfaMs();
 		s.breakMs = day.breakMs;
 		s.afkGpLost = (long) (s.rateForEstimates * (s.afkTfaMs / (double) oneHour));

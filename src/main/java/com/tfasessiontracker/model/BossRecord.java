@@ -1,20 +1,20 @@
 package com.tfasessiontracker.model;
 
-/** Tiempo de un jefe dentro de una raid (desde el primer golpe hasta su muerte). */
+/** Time spent on a boss within a raid (from the first hit until its death). */
 public class BossRecord
 {
 	public String name;
 	public long startMs;
 	public long endMs;
-	/** Media histórica de este jefe antes de esta kill (0 = primera vez). */
+	/** Historical average time for this boss before this kill (0 = first time). */
 	public long avgBeforeMs;
-	/** Récord antes de esta kill (0 = primera vez). */
+	/** Personal best before this kill (0 = first time). */
 	public long bestBeforeMs;
-	/** Esta kill batió el récord. */
+	/** Whether this kill broke the personal best. */
 	public boolean pb;
-	/** Tiempo oficial del juego ("Challenge complete ... Duration"), 0 si no llegó. */
+	/** Official in-game time ("Challenge complete ... Duration"), 0 if not received. */
 	public long officialMs;
-	/** Ya se sumó a las estadísticas históricas (para no contarlo dos veces). */
+	/** Whether this kill has already been added to historical stats (to avoid double counting). */
 	public boolean statsRecorded;
 
 	public BossRecord()

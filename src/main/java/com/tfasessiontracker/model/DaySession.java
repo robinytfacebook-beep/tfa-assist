@@ -3,20 +3,20 @@ package com.tfasessiontracker.model;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Un día de sesión: raids + contadores de tiempo. Se guarda como day-yyyy-MM-dd.json */
+/** One day's session: raids plus time counters. Saved as day-yyyy-MM-dd.json */
 public class DaySession
 {
 	public String date;
 	public List<RaidRecord> raids = new ArrayList<>();
 
-	/** Tiempo conectado con input (no AFK). */
+	/** Logged-in time with input (not AFK). */
 	public long activeMs;
 	public long afkRaidMs;
 	public long afkLobbyMs;
 	public long afkOutsideMs;
-	/** Pausas largas (te fuiste del PC). No cuentan como AFK ni como tiempo perdido. */
+	/** Long breaks (stepped away from the PC). Not counted as AFK or wasted time. */
 	public long breakMs;
-	/** Meta de KC del día (0 = sin meta). Se pone desde el panel. */
+	/** Daily KC goal (0 = no goal). Set from the panel. */
 	public int goalKc;
 
 	public DaySession()
@@ -33,7 +33,7 @@ public class DaySession
 		return afkRaidMs + afkLobbyMs + afkOutsideMs;
 	}
 
-	/** AFK dentro de TFA (raid + lobby): es el que cuenta como tiempo perdido. */
+	/** AFK time inside TFA (raid + lobby): counts as wasted time. */
 	public long afkTfaMs()
 	{
 		return afkRaidMs + afkLobbyMs;

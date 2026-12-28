@@ -5,11 +5,11 @@ import com.tfasessiontracker.model.RaidRecord;
 import com.tfasessiontracker.model.TrackerState;
 
 /**
- * Reglas del dry (sin dependencias de RuneLite, para poder probarlas):
- * - Dry personal: KC completados seguidos sin un purple TUYO.
- * - Dry de equipo: KC completados seguidos sin purple para NADIE del equipo (tú incluido).
- * - Es general: no se reinicia por día ni por sesión, solo con un purple.
- * - El orden de los eventos no importa (el purple puede llegar antes o después del mensaje de KC).
+ * Dry streak rules (no RuneLite dependencies so they can be unit tested):
+ * - Personal dry: consecutive completed KCs without YOUR own purple.
+ * - Team dry: consecutive completed KCs without a purple for ANYONE on the team (including you).
+ * - Global: does not reset per day or per session, only on a purple.
+ * - Event order does not matter (the purple may arrive before or after the KC message).
  */
 public final class DryLogic
 {
@@ -17,7 +17,7 @@ public final class DryLogic
 	{
 	}
 
-	/** Llamar una vez al completar el KC. */
+	/** Call once when a KC is completed. */
 	public static void onKcCompleted(TrackerState st, RaidRecord r)
 	{
 		if (r.dryCounted)
@@ -31,7 +31,7 @@ public final class DryLogic
 		st.longestTeamDry = Math.max(st.longestTeamDry, st.teamDry);
 	}
 
-	/** Purple tuyo. @return la entrada registrada, o null si ya estaba contado en esta raid. */
+	/** Personal purple. @return the recorded entry, or null if already counted in this raid. */
 	public static PurpleEntry onPersonalPurple(TrackerState st, RaidRecord r, String item, String who, String date, long now)
 	{
 		if (r != null && r.hadUnique)
@@ -52,7 +52,7 @@ public final class DryLogic
 		return e;
 	}
 
-	/** Purple de un compañero. @return la entrada registrada, o null si ya había purple de equipo en esta raid. */
+	/** Teammate's purple. @return the recorded entry, or null if a team purple was already recorded in this raid. */
 	public static PurpleEntry onTeamPurple(TrackerState st, RaidRecord r, String item, String who, String date, long now)
 	{
 		if (r != null && r.teamPurple)
@@ -81,7 +81,7 @@ public final class DryLogic
 		e.item = item;
 		e.who = who;
 		e.personal = personal;
-		// Si el KC aún no se contó, se suma 1 para incluirlo
+		// If the KC has not been counted yet, add 1 to include it
 		e.personalDryAt = counted ? st.personalDry : st.personalDry + 1;
 		e.teamDryAt = counted ? st.teamDry : st.teamDry + 1;
 		e.kcTotal = r != null ? r.kcTotal : null;

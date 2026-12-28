@@ -15,11 +15,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Estado y lógica pura para los aplicantes a la party de TFA:
- * - Parseo de filas del tablero de TFA (TFA_PARTYDETAILS = 976).
- * - Historial de los últimos 5 mensajes en el lobby por jugador (orden ascendente [0]..[4]).
- * - Caché del equipo visible incluso si el jugador se aleja temporalmente.
- * Sin dependencias de RuneLite o Swing para poder probarlo en tests unitarios.
+ * State and pure logic for TFA party applicants:
+ * - Parses rows from the TFA party board (TFA_PARTYDETAILS = 976).
+ * - History of the last 5 lobby messages per player (ascending order [0]..[4]).
+ * - Caches visible gear even if the player temporarily moves away.
+ * No RuneLite or Swing dependencies so it can be unit-tested.
  */
 public class PartyApplicantTracker
 {
@@ -184,14 +184,14 @@ public class PartyApplicantTracker
 					combat = cmb;
 				}
 			}
-			// Columnas en TFA_PARTYDETAILS: [0]=Name, [1]=Cmb, [2..8]=Stats, [9]=NormalKC, [10]=PracticeKC
+			// Columns in TFA_PARTYDETAILS: [0]=Name, [1]=Cmb, [2..8]=Stats, [9]=NormalKC, [10]=PracticeKC
 			Integer normalKc = row.size() >= 10 ? parseIntOrNull(row.get(9).text) : null;
 			Integer practiceKc = row.size() >= 11 ? parseIntOrNull(row.get(10).text) : null;
 			String key = normalizeName(candidate);
 			byKey.putIfAbsent(key, new ParsedRow(candidate, combat, normalKc, practiceKc));
 		}
 
-		// Respaldo: filas interactivas con acciones Accept / Reject y atributo name del widget
+		// Fallback: interactive rows with Accept / Reject actions and widget name attribute
 		for (WidgetCell c : cells)
 		{
 			if (c == null || c.actions == null || c.nameAttr == null || c.nameAttr.isEmpty())
@@ -534,7 +534,7 @@ public class PartyApplicantTracker
 			}
 			else if (a.nearby)
 			{
-				// Se alejó: mantenemos el equipo guardado en caché y solo marcamos nearby=false
+				// Moved away: keep cached gear and only set nearby=false
 				a.nearby = false;
 				changed = true;
 			}

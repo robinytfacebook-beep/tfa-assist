@@ -1,20 +1,20 @@
 package com.tfasessiontracker.model;
 
 /**
- * Consumo de una "familia" de supply dentro de una raid.
- * Para pociones la unidad es la dosis (Super restore(4) -> 4 unidades).
+ * Consumption of a supply "family" within a raid.
+ * For potions, the unit is a dose (Super restore(4) -> 4 units).
  */
 public class SupplyEntry
 {
 	public String name;
 	public SupplyCategory category = SupplyCategory.OTHER;
-	/** Unidades traídas del banco que se consumieron (cuestan GP). */
+	/** Units brought from the bank that were consumed (cost GP). */
 	public long units;
-	/** Unidades consumidas que dio la propia raid (coste 0). */
+	/** Units consumed that were provided by the raid itself (cost 0). */
 	public long freeUnits;
-	/** Coste total en GP de las unidades pagadas. */
+	/** Total GP cost of the paid units. */
 	public long cost;
-	/** Item id usado como icono en el panel. */
+	/** Item id used as the icon in the panel. */
 	public int iconId;
 
 	public SupplyEntry()

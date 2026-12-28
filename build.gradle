@@ -31,7 +31,7 @@ tasks.withType(JavaCompile).configureEach {
     options.release.set(11)
 }
 
-// Lanza RuneLite en modo desarrollador con el plugin cargado: ./gradlew run
+// Launches RuneLite in developer mode with the plugin loaded: ./gradlew run
 tasks.register('run', JavaExec) {
     group = 'application'
     classpath = sourceSets.test.runtimeClasspath

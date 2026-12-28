@@ -11,8 +11,8 @@ import net.runelite.client.ui.overlay.components.LineComponent;
 import net.runelite.client.ui.overlay.components.TitleComponent;
 
 /**
- * Recuadro en la pantalla del juego. Se puede mover con Alt + arrastrar
- * (RuneLite recuerda la posición). Cada línea se activa/desactiva en la configuración.
+ * On-screen game overlay box. Move it with Alt + drag
+ * (RuneLite remembers the position). Each line can be toggled in configuration.
  */
 public class TfaSessionOverlay extends OverlayPanel
 {
@@ -32,7 +32,7 @@ public class TfaSessionOverlay extends OverlayPanel
 		this.config = config;
 		setPosition(OverlayPosition.TOP_LEFT);
 		setMovable(true);
-		setResizable(true); // Alt + arrastrar el borde para cambiar el ancho (RuneLite lo recuerda)
+		setResizable(true); // Alt + drag edge to resize width (RuneLite remembers it)
 		setPreferredSize(new Dimension(150, 0));
 	}
 

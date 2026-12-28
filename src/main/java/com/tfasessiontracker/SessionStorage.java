@@ -17,10 +17,10 @@ import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.util.Filepath;
 
 /**
- * Guarda los datos en .runelite/tfa-session-tracker/<cuenta>/
- *   day-yyyy-MM-dd.json  -> un archivo por día
- *   state.json           -> dry streak y raid en curso
- * La escritura es atómica (archivo temporal + move) para no corromper datos si se cierra el cliente.
+ * Stores data in .runelite/tfa-session-tracker/<account>/
+ *   day-yyyy-MM-dd.json  -> one file per day
+ *   state.json           -> dry streak and in-progress raid
+ * Writes are atomic (temp file + move) to avoid corrupting data if the client closes.
  */
 @Slf4j
 public class SessionStorage
@@ -40,7 +40,7 @@ public class SessionStorage
 			}
 			catch (IOException e)
 			{
-				log.warn("No se pudo crear {}", dir, e);
+				log.warn("Could not create {}", dir, e);
 			}
 		}
 		else
@@ -95,7 +95,7 @@ public class SessionStorage
 		}
 	}
 
-	/** Fechas guardadas, más reciente primero. */
+	/** Saved dates, most recent first. */
 	public List<String> listDays()
 	{
 		List<String> out = new ArrayList<>();
@@ -120,7 +120,7 @@ public class SessionStorage
 		}
 		catch (IOException e)
 		{
-			log.warn("No se pudo listar {}", dir, e);
+			log.warn("Could not list {}", dir, e);
 		}
 		out.sort(Collections.reverseOrder());
 		return out;
@@ -138,7 +138,7 @@ public class SessionStorage
 		}
 		catch (Exception e)
 		{
-			log.warn("No se pudo leer {}", f, e);
+			log.warn("Could not read {}", f, e);
 			return null;
 		}
 	}
@@ -156,7 +156,7 @@ public class SessionStorage
 		}
 		catch (IOException e)
 		{
-			log.warn("No se pudo escribir {}", tmp, e);
+			log.warn("Could not write {}", tmp, e);
 			return;
 		}
 		try
@@ -171,14 +171,14 @@ public class SessionStorage
 			}
 			catch (IOException ex)
 			{
-				log.warn("No se pudo mover {}", tmp, ex);
+				log.warn("Could not move {}", tmp, ex);
 			}
 		}
 	}
 
 	/**
-	 * Recalcula el gasto contando solo supplies de verdad. Corrige datos de versiones anteriores
-	 * que restaban coins u objetos varios (categoría Otros) como si fueran gasto.
+	 * Recalculates spending counting only actual supplies. Fixes data from older versions
+	 * that subtracted coins or miscellaneous items (Other category) as if they were expenses.
 	 */
 	static void recomputeSupplyCost(RaidRecord r)
 	{
@@ -199,14 +199,14 @@ public class SessionStorage
 	}
 
 	/**
-	 * Versiones anteriores sumaban como "pérdida por muerte" el valor de lo que iba a la retrieval
-	 * (podía dar millones). Ahora morir es gratis y solo un wipe cuesta la tarifa fija.
+	 * Older versions added the value of items sent to retrieval as "death loss"
+	 * (which could be millions). Now dying is free and only a wipe costs the flat fee.
 	 */
 	static void fixDeathLoss(RaidRecord r)
 	{
 		if (r.wiped)
 		{
-			// un wipe cuesta solo la tarifa fija (corrige versiones que sumaban coins u objetos)
+			// A wipe costs only the flat fee (fixes versions that added coins or items)
 			if (r.deathLoss > TfaConstants.DEFAULT_WIPE_FEE)
 			{
 				r.deathLoss = TfaConstants.DEFAULT_WIPE_FEE;
@@ -217,17 +217,17 @@ public class SessionStorage
 		{
 			if (r.abandoned && r.deaths > 0)
 			{
-				r.wiped = true; // murió y la raid terminó sin completarse: fue un wipe
+				r.wiped = true; // Died and the raid ended without completion: it was a wipe
 				r.deathLoss = TfaConstants.DEFAULT_WIPE_FEE;
 			}
 			else
 			{
-				r.deathLoss = 0; // murió pero la raid siguió: gratis
+				r.deathLoss = 0; // Died but the raid continued: free
 			}
 		}
 	}
 
-	/** Gson puede dejar colecciones en null si el JSON está incompleto. */
+	/** Gson may leave collections null if the JSON is incomplete. */
 	private static void sanitize(DaySession d)
 	{
 		if (d.raids == null)

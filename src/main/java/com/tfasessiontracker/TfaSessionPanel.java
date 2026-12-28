@@ -47,8 +47,8 @@ import net.runelite.client.util.Filepath;
 import net.runelite.client.util.ImageUtil;
 
 /**
- * Panel lateral. Solo pinta: los datos llegan ya calculados en un {@link View} (copia inmutable),
- * así el hilo de Swing nunca toca los objetos que modifica el client thread.
+ * Sidebar panel. Rendering only: data arrives pre-computed in a {@link View} (immutable snapshot),
+ * so the Swing thread never touches objects modified by the client thread.
  */
 public class TfaSessionPanel extends PluginPanel
 {
@@ -59,7 +59,7 @@ public class TfaSessionPanel extends PluginPanel
 	private static final Color MUTED = new Color(0xA0A0A0);
 	private static final int TEXT_WIDTH = 160;
 
-	/** Datos ya calculados para pintar. */
+	/** Pre-computed data for rendering. */
 	public static final class View
 	{
 		final DaySession day;
@@ -93,9 +93,9 @@ public class TfaSessionPanel extends PluginPanel
 	private final Set<Long> expandedRaids = new HashSet<>();
 	private boolean updatingSelector;
 	private View lastView;
-	/** Barra de meta visible ahora mismo (se repinta para animarla). */
+	/** Currently visible goal bar (repainted to animate it). */
 	private GoalBar animatedBar;
-	/** Repinta la barra de meta ~25 veces por segundo solo mientras el panel se ve. */
+	/** Repaints the goal bar ~25 times per second only while the panel is visible. */
 	private final javax.swing.Timer animTimer = new javax.swing.Timer(40, e ->
 	{
 		GoalBar b = animatedBar;
@@ -104,7 +104,7 @@ public class TfaSessionPanel extends PluginPanel
 			b.repaint();
 		}
 	});
-	/** false = tarjeta compacta (por defecto), true = vista con todo el detalle. */
+	/** false = compact card (default), true = full detail view. */
 	private boolean detailMode;
 	private static final String CARD_SESSION = "session";
 	private static final String CARD_APPLICANTS = "applicants";
@@ -117,13 +117,13 @@ public class TfaSessionPanel extends PluginPanel
 	private int applicantCount;
 	private final JPanel controls = new JPanel(new BorderLayout(0, 6));
 	private final JButton toggle = new JButton();
-	/** Iconos de ítems ya escalados (item id -> icono). null = cargando. */
+	/** Scaled item icons (item id -> icon). null = loading. */
 	private final Map<String, Icon> iconCache = new HashMap<>();
 	private final Set<String> iconsLoading = new HashSet<>();
 
-	// Iconos del juego para las casillas de la tarjeta compacta (item ids)
-	private static final int ICON_KC = 34646;       // Orion (pet de TFA, mini Ocellus)
-	private static final int ICON_COINS = 995;      // Coins (el sprite cambia según la cantidad)
+	// In-game icons for compact card tiles (item IDs)
+	private static final int ICON_KC = 34646;       // Orion (TFA pet, mini Ocellus)
+	private static final int ICON_COINS = 995;      // Coins (sprite changes based on quantity)
 	private static final int ICON_SUPPLIES = 6685;  // Saradomin brew(4)
 	private static final int ICON_TIME = 2575;      // Watch
 	private static final int ICON_AFK = 712;        // Cup of tea
@@ -162,7 +162,7 @@ public class TfaSessionPanel extends PluginPanel
 			detailMode = !detailMode;
 			if (!detailMode && daySelector.getSelectedIndex() != 0)
 			{
-				daySelector.setSelectedIndex(0); // la tarjeta compacta siempre muestra hoy
+				daySelector.setSelectedIndex(0); // compact card always shows today
 			}
 			repaintLast();
 		});
@@ -231,7 +231,7 @@ public class TfaSessionPanel extends PluginPanel
 		content.add(waiting);
 	}
 
-	/** Confirmación común para reiniciar el día (panel compacto y vista de detalle). */
+	/** Shared confirmation dialog to reset the day (compact panel and detail view). */
 	private void confirmResetDay()
 	{
 		int ok = JOptionPane.showConfirmDialog(this,
@@ -401,9 +401,9 @@ public class TfaSessionPanel extends PluginPanel
 		content.repaint();
 	}
 
-	// ---------------------------------------------------------------- vista compacta
+	// ---------------------------------------------------------------- compact view
 
-	/** Tarjeta pequeña con solo lo principal. */
+	/** Small card showing only the essentials. */
 	private void buildCompact(View v)
 	{
 		DayStats s = v.stats;
@@ -419,8 +419,8 @@ public class TfaSessionPanel extends PluginPanel
 		card.setBorder(new EmptyBorder(8, 8, 8, 8));
 		card.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-		// Cabecera: ganancia neta del día en grande (loot - supplies - muertes)
-		long gastos = s.supplyCost + (v.includeDeath ? s.deathLoss : 0); // neto = loot - gastos, exacto
+		// Header: today's net profit in large text (loot - supplies - deaths)
+		long gastos = s.supplyCost + (v.includeDeath ? s.deathLoss : 0); // net = loot - costs, exact
 		JPanel hero = new JPanel();
 		hero.setLayout(new BoxLayout(hero, BoxLayout.Y_AXIS));
 		hero.setBackground(ColorScheme.DARK_GRAY_COLOR);
@@ -453,7 +453,7 @@ public class TfaSessionPanel extends PluginPanel
 			icon(ICON_KC, 1, TILE_ICON_W, TILE_ICON_H)));
 		grid.add(tile("Net GP/h", s.gpPerHour >= 0 ? Format.gp(s.gpPerHour) : "—", Color.WHITE,
 			s.gpPerHour >= 0 ? null : "in " + Format.minutes(s.gpPendingMs), icon(ICON_COINS, 250, TILE_ICON_W, TILE_ICON_H), MUTED));
-		// El total ya incluye la tarifa de wipe; el nombre va en dos líneas para que quepa
+		// Total already includes the wipe fee; wrap the label onto two lines so it fits
 		grid.add(tile("<html>Supplies &amp;<br>deaths</html>", "-" + Format.gp(gastos), RED, null,
 			icon(ICON_SUPPLIES, 1, TILE_ICON_W, TILE_ICON_H)));
 		grid.add(tile("Per KC", s.kc > 0 ? Format.signedGp(s.netPerKc) : "-", s.netPerKc >= 0 ? GREEN : RED,
@@ -469,7 +469,7 @@ public class TfaSessionPanel extends PluginPanel
 			"No deaths", icon(ICON_CLEAN, 1, TILE_ICON_W, TILE_ICON_H), MUTED));
 		card.add(grid, BorderLayout.CENTER);
 
-		// Pie: solo si estás en una raid
+		// Footer: shown only while inside a raid
 		if (v.live != null)
 		{
 			JLabel live = new JLabel("▶ In raid " + Format.duration(v.live.durationMs(v.now))
@@ -482,7 +482,7 @@ public class TfaSessionPanel extends PluginPanel
 		}
 		content.add(card);
 
-		// Botón para reiniciar el día directamente desde el panel (conserva drys, purples, récords y meta)
+		// Button to reset today directly from the panel (keeps dry streaks, purples, records, and goal)
 		if (v.isToday)
 		{
 			JButton resetDay = new JButton("Reset day");
@@ -540,7 +540,7 @@ public class TfaSessionPanel extends PluginPanel
 		return outer;
 	}
 
-	// ---------------------------------------------------------------- vista detallada
+	// ---------------------------------------------------------------- detail view
 
 	private void buildDetail(View v)
 	{
@@ -562,7 +562,7 @@ public class TfaSessionPanel extends PluginPanel
 		content.add(section("records", "Records", records(v)));
 	}
 
-	// ---------------------------------------------------------------- secciones
+	// ---------------------------------------------------------------- sections
 
 	private JPanel summary(View v)
 	{
@@ -670,7 +670,7 @@ public class TfaSessionPanel extends PluginPanel
 		return p;
 	}
 
-	/** Botón para poner la meta de KC del día. */
+	/** Button to set today's KC goal. */
 	private JPanel addGoalButton()
 	{
 		JPanel p = new JPanel(new BorderLayout());
@@ -699,7 +699,7 @@ public class TfaSessionPanel extends PluginPanel
 		}
 	}
 
-	/** Progreso de la meta de KC: barra + KC que faltan, tiempo y neto estimado. Clic para cambiarla. */
+	/** KC goal progress: bar + remaining KC, estimated time and net profit. Click to change it. */
 	private JPanel kcGoalBlock(KcGoal g)
 	{
 		JPanel p = new JPanel();
@@ -746,7 +746,7 @@ public class TfaSessionPanel extends PluginPanel
 			}
 		});
 
-		// Botón visible para editar la meta (además del clic en la barra)
+		// Visible button to edit the goal (in addition to clicking the bar)
 		JButton edit = new JButton("Edit goal");
 		edit.setFont(FontManager.getRunescapeSmallFont());
 		edit.setForeground(PURPLE);
@@ -759,7 +759,7 @@ public class TfaSessionPanel extends PluginPanel
 		return p;
 	}
 
-	/** Dry personal/equipo (general, no por día) y registro de purples. */
+	/** Personal/team dry streaks (global, not per day) and purple log. */
 	private JPanel purples(View v)
 	{
 		TrackerState st = v.st;
@@ -842,7 +842,7 @@ public class TfaSessionPanel extends PluginPanel
 		}
 	}
 
-	/** Récord de raid y récord/media por jefe (histórico). */
+	/** Fastest raid record and best/average per boss (all-time). */
 	private JPanel records(View v)
 	{
 		TrackerState st = v.st;
@@ -1005,7 +1005,7 @@ public class TfaSessionPanel extends PluginPanel
 					+ (r.kcTotal != null ? " · KC total " + r.kcTotal : "")
 					+ (r.afkMs > 0 ? " · AFK " + Format.duration(r.afkMs) : "")));
 			}
-			// Borrar una raid con datos incorrectos (solo hoy y no la que está en curso)
+			// Delete a raid with incorrect data (today only, and not the one in progress)
 			if (!live && v.isToday)
 			{
 				JButton del = new JButton("Delete raid");
@@ -1048,7 +1048,7 @@ public class TfaSessionPanel extends PluginPanel
 		return wrap;
 	}
 
-	/** Loot en una sola línea: los 3 ítems de más valor + "y N más". */
+	/** Single-line loot summary: top 3 most valuable items + "+N more". */
 	private static String lootLine(RaidRecord r)
 	{
 		if (r.loot.isEmpty())
@@ -1078,18 +1078,18 @@ public class TfaSessionPanel extends PluginPanel
 		return sb.toString();
 	}
 
-	// ---------------------------------------------------------------- helpers de UI
+	// ---------------------------------------------------------------- UI helpers
 
 	/**
-	 * Icono real del ítem del juego, escalado para el panel. Se carga una sola vez:
-	 * la primera vez devuelve null y, cuando el sprite está listo, se repinta el panel.
+	 * Actual in-game item icon, scaled for the panel. Loaded once:
+	 * returns null on first call and repaints the panel when the sprite is ready.
 	 */
 	private Icon icon(int itemId)
 	{
 		return icon(itemId, 1, ICON_W, ICON_H);
 	}
 
-	/** Igual que icon(id) pero con cantidad (para el montón de coins) y tamaño propio. */
+	/** Same as icon(id) but with a quantity (for coin stacks) and custom size. */
 	private Icon icon(int itemId, int quantity, int w, int h)
 	{
 		if (itemId <= 0)

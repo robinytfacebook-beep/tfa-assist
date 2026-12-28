@@ -17,7 +17,7 @@ import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 
-/** Aviso corto arriba en el centro de la pantalla: "¡Recuerda configurar tu meta diaria!". */
+/** Brief toast at the top center of the screen: "Remember to set your daily goal!". */
 public class ReminderOverlay extends Overlay
 {
 	private static final long DURATION_MS = 5000;
@@ -60,7 +60,7 @@ public class ReminderOverlay extends Overlay
 			startMs = 0;
 			return null;
 		}
-		// entra deslizando desde arriba y se desvanece al final
+		// slides in from the top and fades out at the end
 		float in = Math.min(1f, t / 350f);
 		float alpha = t > DURATION_MS - 600 ? (DURATION_MS - t) / 600f : in;
 		float slide = (1 - (float) (1 - Math.pow(1 - in, 3))) * -30;
