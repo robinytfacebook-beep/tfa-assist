@@ -3,14 +3,17 @@ package com.tfasessiontracker;
 import com.tfasessiontracker.model.PartyApplicant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -24,10 +27,12 @@ import java.util.regex.Pattern;
 public class PartyApplicantTracker
 {
 	public static final int MAX_MESSAGES = 5;
+	public static final long STALE_APPLICANT_MS = 90_000L;
 	private static final int MAX_LOBBY_PLAYERS = 60;
 	private static final Pattern TAG_PATTERN = Pattern.compile("<[^>]*>");
 	private static final Pattern WHITESPACE_PATTERN = Pattern.compile("\\s+");
 	private static final Pattern NUMERIC_ONLY_PATTERN = Pattern.compile("^[\\d,./\\-+]+$");
+	private static final Pattern LINE_BREAK_PATTERN = Pattern.compile("(?i)<br\\s*/?>|\\r?\\n");
 
 	public static final class WidgetCell
 	{
@@ -145,6 +150,38 @@ public class PartyApplicantTracker
 	public static boolean isPartyClearedMessage(String normalizedChatMsg)
 	{
 		return normalizedChatMsg != null && TfaConstants.PARTY_CLEARED_PATTERN.matcher(normalizedChatMsg).find();
+	}
+
+	/** Extracts clean player names from the live top-left TFA lobby Party HUD widget text. */
+	public static List<String> parsePartyHudNames(List<String> rawTexts)
+	{
+		if (rawTexts == null || rawTexts.isEmpty())
+		{
+			return new ArrayList<>();
+		}
+		Map<String, String> byKey = new LinkedHashMap<>();
+		for (String raw : rawTexts)
+		{
+			if (raw == null || raw.isEmpty())
+			{
+				continue;
+			}
+			for (String seg : LINE_BREAK_PATTERN.split(raw))
+			{
+				String clean = cleanDisplayName(seg);
+				if (clean.isEmpty() || "party".equalsIgnoreCase(clean) || "-".equals(clean) || "--".equals(clean)
+					|| isPlaceholderOrHeader(clean))
+				{
+					continue;
+				}
+				String key = normalizeName(clean);
+				if (!key.isEmpty())
+				{
+					byKey.putIfAbsent(key, clean);
+				}
+			}
+		}
+		return new ArrayList<>(byKey.values());
 	}
 
 	public static List<ParsedRow> parseApplicantRows(List<WidgetCell> cells)
@@ -366,6 +403,7 @@ public class PartyApplicantTracker
 				hasNew = true;
 			}
 			updated.role = PartyApplicant.Role.APPLICANT;
+			updated.lastSeenMs = now;
 			if (row.combatLevel != null)
 			{
 				updated.combatLevel = row.combatLevel;
@@ -396,16 +434,51 @@ public class PartyApplicantTracker
 		{
 			return false;
 		}
-		boolean removed = false;
+		Set<String> names = new LinkedHashSet<>();
 		for (ParsedRow row : memberRows)
 		{
-			if (row == null)
+			if (row != null && row.name != null)
 			{
-				continue;
+				names.add(row.name);
 			}
-			String key = normalizeName(row.name);
+		}
+		return removeAcceptedNames(names);
+	}
+
+	public boolean removeAcceptedNames(Collection<String> memberNames)
+	{
+		if (previewMode || memberNames == null || memberNames.isEmpty() || applicants.isEmpty())
+		{
+			return false;
+		}
+		boolean removed = false;
+		for (String name : memberNames)
+		{
+			String key = normalizeName(name);
 			if (!key.isEmpty() && applicants.remove(key) != null)
 			{
+				removed = true;
+			}
+		}
+		return removed;
+	}
+
+	/** Removes applicants who have been unseen and unconfirmed past maxAgeMs while the board is closed. */
+	public boolean pruneStale(long now, long maxAgeMs)
+	{
+		if (previewMode || applicants.isEmpty() || maxAgeMs <= 0)
+		{
+			return false;
+		}
+		boolean removed = false;
+		Iterator<Map.Entry<String, PartyApplicant>> it = applicants.entrySet().iterator();
+		while (it.hasNext())
+		{
+			PartyApplicant a = it.next().getValue();
+			long last = Math.max(a.lastSeenMs, a.appliedMs);
+			if (!a.nearby && now - last >= maxAgeMs)
+			{
+				it.remove();
 				removed = true;
 			}
 		}
@@ -427,11 +500,14 @@ public class PartyApplicantTracker
 		String key = normalizeName(name);
 		if (applicants.containsKey(key))
 		{
+			PartyApplicant existing = applicants.get(key);
+			existing.lastSeenMs = now;
 			return false;
 		}
 		PartyApplicant a = new PartyApplicant(name, key);
 		a.role = PartyApplicant.Role.APPLICANT;
 		a.appliedMs = now;
+		a.lastSeenMs = now;
 		Deque<String> msgs = lobbyMessages.get(key);
 		if (msgs != null)
 		{
@@ -479,6 +555,7 @@ public class PartyApplicantTracker
 			List<PartyApplicant.GearItem> seen = nearbyByKey == null ? null : nearbyByKey.get(a.key);
 			if (seen != null)
 			{
+				a.lastSeenMs = now;
 				long total = 0;
 				for (PartyApplicant.GearItem g : seen)
 				{
@@ -491,7 +568,6 @@ public class PartyApplicantTracker
 				{
 					a.nearby = true;
 					a.gearSeen = true;
-					a.lastSeenMs = now;
 					a.gear = new ArrayList<>(seen);
 					a.totalGearValue = total;
 					changed = true;

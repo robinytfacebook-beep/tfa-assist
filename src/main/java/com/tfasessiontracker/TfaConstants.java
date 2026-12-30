@@ -172,6 +172,7 @@ public final class TfaConstants
 	public static final int WIDGET_TFA_APPLICANTS_PANEL = 63963172;          // 976:36
 	public static final int WIDGET_TFA_APPLICANTS_LIST_CONTAINER = 63963187; // 976:51
 	public static final int WIDGET_TFA_APPLICANTS_LIST = 63963188;           // 976:52
+	public static final int WIDGET_TFA_LOBBY_NAMES = 63897605;               // InterfaceID.TfaLobby.NAMES (975:5)
 
 	public static final Pattern APPLIED_PATTERN =
 		Pattern.compile("^(.+?)\\s+has\\s+applied\\s+to\\s+join\\s+your\\s+party\\.?$", Pattern.CASE_INSENSITIVE);

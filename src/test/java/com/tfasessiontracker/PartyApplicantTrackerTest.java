@@ -185,4 +185,40 @@ public class PartyApplicantTrackerTest
 		assertEquals(1, rows.size());
 		assertEquals("ZLS", rows.get(0).name);
 	}
+
+	@Test
+	public void parsesPartyHudNamesAndRemovesAcceptedApplicants()
+	{
+		PartyApplicantTracker tracker = new PartyApplicantTracker();
+		tracker.onChatApplied("Yeffe", 1000L);
+		tracker.onChatApplied("Mr Nose", 1000L);
+		assertEquals(2, tracker.size());
+
+		List<String> hudNames = PartyApplicantTracker.parsePartyHudNames(
+			Collections.singletonList("Party<br>Th3GoS<br><col=ffffff>Yeffe</col><br>-<br>-"));
+		assertEquals(Arrays.asList("Th3GoS", "Yeffe"), hudNames);
+
+		assertTrue(tracker.removeAcceptedNames(hudNames));
+		assertEquals(1, tracker.size());
+		assertEquals("Mr Nose", tracker.snapshot().get(0).name);
+	}
+
+	@Test
+	public void prunesStaleOffscreenApplicantsWhileKeepingNearbyOnes()
+	{
+		PartyApplicantTracker tracker = new PartyApplicantTracker();
+		tracker.onChatApplied("NearbyGuy", 1000L);
+		tracker.onChatApplied("GhostGuy", 1000L);
+
+		Map<String, List<PartyApplicant.GearItem>> nearby = new HashMap<>();
+		nearby.put("nearbyguy", Collections.singletonList(
+			new PartyApplicant.GearItem("Weapon", 20997, "Twisted bow", 1_600_000_000L)));
+		assertTrue(tracker.updateNearbyGear(nearby, 50_000L));
+
+		// Past 90s: GhostGuy expires, NearbyGuy remains
+		assertTrue(tracker.pruneStale(100_000L, PartyApplicantTracker.STALE_APPLICANT_MS));
+		assertEquals(1, tracker.size());
+		assertEquals("NearbyGuy", tracker.snapshot().get(0).name);
+		assertFalse(tracker.pruneStale(120_000L, PartyApplicantTracker.STALE_APPLICANT_MS));
+	}
 }

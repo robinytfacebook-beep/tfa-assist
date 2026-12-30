@@ -19,6 +19,7 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -47,6 +48,7 @@ import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.HitsplatApplied;
 import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.kit.KitType;
 import net.runelite.api.widgets.Widget;
@@ -75,7 +77,7 @@ import net.runelite.client.util.Text;
 @Slf4j
 @PluginDescriptor(
 	name = "TFA Assist",
-	description = "The Fractured Archive companion: daily KC, net profit, supplies, dry streaks, boss times, AFK and party applicant gear inspector.",
+	description = "Dry streaks, gear inspector, and net profit for The Fractured Archive (TFA): daily KC, supplies, boss times, and AFK tracker.",
 	tags = {"tfa", "raid", "raids 4", "fractured", "archive", "profit", "supplies", "afk", "gp/h", "party", "gear", "applicants"}
 )
 public class TfaSessionTrackerPlugin extends Plugin
@@ -1392,9 +1394,45 @@ public class TfaSessionTrackerPlugin extends Plugin
 		});
 	}
 
-	/** Strictly read-only, local polling of visible party board widgets and nearby player gear. */
+	/** Read-only listener that removes an applicant locally when accepted/rejected or when the party is cleared. */
+	@Subscribe
+	public void onMenuOptionClicked(MenuOptionClicked e)
+	{
+		if (applicantTracker.isPreviewMode() || !isPartyBoardOpen())
+		{
+			return;
+		}
+		String opt = Text.removeTags(e.getMenuOption()).trim().toLowerCase();
+		if ("accept".equals(opt) || "reject".equals(opt))
+		{
+			String target = PartyApplicantTracker.cleanDisplayName(e.getMenuTarget());
+			if (!target.isEmpty() && applicantTracker.removeApplicant(target))
+			{
+				pushApplicants(false);
+			}
+		}
+		else if ("disband".equals(opt) || "leave".equals(opt))
+		{
+			if (applicantTracker.clear())
+			{
+				pushApplicants(false);
+			}
+		}
+	}
+
+	/** Strictly read-only, local polling of visible party board widgets, lobby party HUD, and nearby player gear. */
 	private void pollPartyApplicants(Location loc, long now)
 	{
+		if (loc == Location.OUTSIDE)
+		{
+			wasPartyBoardOpen = false;
+			wasInRaid = false;
+			if (!applicantTracker.isPreviewMode() && applicantTracker.clear())
+			{
+				pushApplicants(false);
+			}
+			return;
+		}
 		if (loc == Location.RAID)
 		{
 			wasPartyBoardOpen = false;
@@ -1447,14 +1485,58 @@ public class TfaSessionTrackerPlugin extends Plugin
 			changed |= applicantTracker.removeAcceptedMembers(memberRows);
 		}
 
+		List<String> hudMembers = readPartyHudNames();
+		if (!hudMembers.isEmpty())
+		{
+			changed |= applicantTracker.removeAcceptedNames(hudMembers);
+		}
+
 		if (applicantTracker.size() > 0 && !applicantTracker.isPreviewMode())
 		{
 			changed |= applicantTracker.updateNearbyGear(scanNearbyApplicantGear(), now);
+			if (applicantRows == null)
+			{
+				changed |= applicantTracker.pruneStale(now, PartyApplicantTracker.STALE_APPLICANT_MS);
+			}
 		}
 
 		if (changed)
 		{
 			pushApplicants(hasNew && config.autoSwitchApplicants());
+		}
+	}
+
+	/** Reads visible player names from the top-left TFA lobby Party HUD widget (strictly read-only). */
+	private List<String> readPartyHudNames()
+	{
+		Widget hud = client.getWidget(TfaConstants.WIDGET_TFA_LOBBY_NAMES);
+		if (hud == null || hud.isHidden())
+		{
+			return Collections.emptyList();
+		}
+		List<String> rawTexts = new ArrayList<>();
+		if (hud.getText() != null && !hud.getText().isEmpty())
+		{
+			rawTexts.add(hud.getText());
+		}
+		collectWidgetTexts(hud.getDynamicChildren(), rawTexts);
+		collectWidgetTexts(hud.getStaticChildren(), rawTexts);
+		collectWidgetTexts(hud.getNestedChildren(), rawTexts);
+		return PartyApplicantTracker.parsePartyHudNames(rawTexts);
+	}
+
+	private static void collectWidgetTexts(Widget[] children, List<String> out)
+	{
+		if (children == null)
+		{
+			return;
+		}
+		for (Widget w : children)
+		{
+			if (w != null && !w.isHidden() && w.getText() != null && !w.getText().isEmpty())
+			{
+				out.add(w.getText());
+			}
 		}
 	}
 

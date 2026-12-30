@@ -1,6 +1,6 @@
 # TFA Assist
 
-A RuneLite plugin for **The Fractured Archive (TFA)**. It tracks your KC, net profit, supply costs, dry streaks, boss times and AFK time **per day** (saved to disk between sessions), and lets you inspect the worn gear and lobby messages of party applicants and members.
+**Dry streaks, gear inspector, and net profit** for **The Fractured Archive (TFA)**. It tracks your KC, supply costs, boss times, and AFK time **per day** (saved to disk between sessions), and lets you inspect the worn gear and lobby messages of pending party applicants.
 
 It starts on its own when you log in. No setup is needed: the lobby, the raid rooms (detected automatically) and all 8 bosses are built in.
 
