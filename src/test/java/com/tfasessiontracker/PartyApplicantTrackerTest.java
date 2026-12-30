@@ -126,29 +126,53 @@ public class PartyApplicantTrackerTest
 	}
 
 	@Test
-	public void syncsPartyMembersExcludingLocalPlayerAndListsApplicantsFirst()
+	public void removesAcceptedApplicantWhenPresentInMembersBoardOrJoinedChat()
 	{
 		PartyApplicantTracker tracker = new PartyApplicantTracker();
-		tracker.syncFromBoard(Collections.singletonList(new ParsedRow("Mr Nose", 124, 596, 0)), 1000L);
-		SyncResult memberRes = tracker.syncMembersFromBoard(
-			Arrays.asList(new ParsedRow("Clks", 126, 200, 0), new ParsedRow("BkZasker", 126, 401, 2)),
-			"clks", 1500L);
-		assertTrue(memberRes.changed);
-		assertTrue(memberRes.hasNewApplicant);
+		tracker.syncFromBoard(
+			Arrays.asList(new ParsedRow("Mr Nose", 124, 596, 0), new ParsedRow("Yeffe", 125, 19, 13)), 1000L);
 		assertEquals(2, tracker.size());
 
-		List<PartyApplicant> snap = tracker.snapshot();
-		assertEquals(PartyApplicant.Role.APPLICANT, snap.get(0).role);
-		assertEquals("Mr Nose", snap.get(0).name);
-		assertEquals(PartyApplicant.Role.MEMBER, snap.get(1).role);
-		assertEquals("BkZasker", snap.get(1).name);
+		// Accepted player appears on the Members board -> removed from Applicants; other members are never added
+		assertTrue(tracker.removeAcceptedMembers(
+			Arrays.asList(new ParsedRow("Th3GoS", 123, 201, 2), new ParsedRow("Yeffe", 125, 19, 13))));
+		assertEquals(1, tracker.size());
+		assertEquals("Mr Nose", tracker.snapshot().get(0).name);
+		assertEquals(PartyApplicant.Role.APPLICANT, tracker.snapshot().get(0).role);
 
-		Map<String, List<PartyApplicant.GearItem>> nearby = new HashMap<>();
-		nearby.put("bkzasker", Collections.singletonList(
-			new PartyApplicant.GearItem("Weapon", 22325, "Scythe of vitur", 1_400_000_000L)));
-		assertTrue(tracker.updateNearbyGear(nearby, 2000L));
-		assertTrue(tracker.snapshot().get(1).gearSeen);
-		assertEquals(1_400_000_000L, tracker.snapshot().get(1).totalGearValue);
+		// Calling again with no matching applicants returns false
+		assertFalse(tracker.removeAcceptedMembers(
+			Arrays.asList(new ParsedRow("Th3GoS", 123, 201, 2), new ParsedRow("Yeffe", 125, 19, 13))));
+
+		// Accepted via chat message -> removed immediately
+		assertTrue(tracker.onChatJoined("Mr\u00A0Nose"));
+		assertEquals(0, tracker.size());
+	}
+
+	@Test
+	public void removesAllApplicantsWhenBoardBecomesEmptyAndOnWithdrewOrDisband()
+	{
+		PartyApplicantTracker tracker = new PartyApplicantTracker();
+		tracker.syncFromBoard(
+			Arrays.asList(new ParsedRow("Mr Nose", 124, 596, 0), new ParsedRow("ZLS", 126, 189, 0)), 1000L);
+		assertEquals(2, tracker.size());
+
+		assertEquals("Mr Nose", PartyApplicantTracker.extractWithdrewPlayer("Mr\u00A0Nose has withdrawn their application."));
+		assertTrue(tracker.onChatWithdrew("Mr Nose"));
+		assertEquals(1, tracker.size());
+		assertEquals("ZLS", tracker.snapshot().get(0).name);
+
+		// Empty applicant board removes remaining withdrawn/rejected applicant
+		SyncResult emptyRes = tracker.syncFromBoard(Collections.emptyList(), 2000L);
+		assertTrue(emptyRes.changed);
+		assertFalse(emptyRes.hasNewApplicant);
+		assertEquals(0, tracker.size());
+
+		// Party disbanded/left message clears any remaining applicants
+		assertTrue(tracker.onChatApplied("BkZasker", 3000L));
+		assertTrue(PartyApplicantTracker.isPartyClearedMessage("Your party has been disbanded."));
+		assertTrue(tracker.clear());
+		assertEquals(0, tracker.size());
 	}
 
 	@Test

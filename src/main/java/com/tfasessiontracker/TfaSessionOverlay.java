@@ -94,10 +94,16 @@ public class TfaSessionOverlay extends OverlayPanel
 					KcGoal g = KcGoal.of(s, goalKc);
 					line("Goal", g.reached ? "Done!" : g.done + "/" + g.goal + " KC", g.reached ? GREEN : ORANGE);
 				}
-				if (config.ovUniques() && plugin.getState() != null)
+				if (plugin.getState() != null)
 				{
-					line("Your dry", String.valueOf(plugin.getState().personalDry), PURPLE);
-					line("Team dry", String.valueOf(plugin.getState().teamDry), PURPLE);
+					if (config.ovUniques())
+					{
+						line("Your dry", String.valueOf(plugin.getState().personalDry), PURPLE);
+					}
+					if (config.ovTeamDry())
+					{
+						line("Team dry", String.valueOf(plugin.getState().teamDry), PURPLE);
+					}
 				}
 				if (config.ovLastKc())
 				{

@@ -177,4 +177,8 @@ public final class TfaConstants
 		Pattern.compile("^(.+?)\\s+has\\s+applied\\s+to\\s+join\\s+your\\s+party\\.?$", Pattern.CASE_INSENSITIVE);
 	public static final Pattern JOINED_PARTY_PATTERN =
 		Pattern.compile("^(.+?)\\s+has\\s+joined\\s+your\\s+party\\.?$", Pattern.CASE_INSENSITIVE);
+	public static final Pattern WITHDREW_APPLICATION_PATTERN =
+		Pattern.compile("^(.+?)\\s+has\\s+(?:withdrawn|cancelled|canceled)\\s+(?:their|the)\\s+application.*$", Pattern.CASE_INSENSITIVE);
+	public static final Pattern PARTY_CLEARED_PATTERN =
+		Pattern.compile("^(?:Your\\s+party\\s+has\\s+been\\s+disbanded|You\\s+have\\s+left\\s+the\\s+party|You\\s+are\\s+no\\s+longer\\s+in\\s+a\\s+party|You\\s+have\\s+been\\s+removed\\s+from\\s+the\\s+party).*$", Pattern.CASE_INSENSITIVE);
 }

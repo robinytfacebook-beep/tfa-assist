@@ -1073,6 +1073,23 @@ public class TfaSessionTrackerPlugin extends Plugin
 			}
 			return;
 		}
+		String withdrewPlayer = PartyApplicantTracker.extractWithdrewPlayer(msg);
+		if (withdrewPlayer != null)
+		{
+			if (applicantTracker.onChatWithdrew(withdrewPlayer))
+			{
+				pushApplicants(false);
+			}
+			return;
+		}
+		if (PartyApplicantTracker.isPartyClearedMessage(msg))
+		{
+			if (applicantTracker.clear())
+			{
+				pushApplicants(false);
+			}
+			return;
+		}
 		String lowMsg = msg.toLowerCase();
 		if (lowMsg.contains("party") && lowMsg.contains("disband"))
 		{
@@ -1427,13 +1444,7 @@ public class TfaSessionTrackerPlugin extends Plugin
 			TfaConstants.WIDGET_TFA_MEMBERS_LIST_CONTAINER);
 		if (memberRows != null)
 		{
-			Player me = client.getLocalPlayer();
-			String meKey = me != null && me.getName() != null
-				? PartyApplicantTracker.normalizeName(me.getName())
-				: null;
-			PartyApplicantTracker.SyncResult res = applicantTracker.syncMembersFromBoard(memberRows, meKey, now);
-			changed |= res.changed;
-			hasNew |= res.hasNewApplicant;
+			changed |= applicantTracker.removeAcceptedMembers(memberRows);
 		}
 
 		if (applicantTracker.size() > 0 && !applicantTracker.isPreviewMode())
@@ -1451,13 +1462,16 @@ public class TfaSessionTrackerPlugin extends Plugin
 	private List<PartyApplicantTracker.ParsedRow> readBoardRows(int panelId, int listId, int containerId)
 	{
 		Widget subPanel = client.getWidget(panelId);
-		Widget list = client.getWidget(listId);
-		if (subPanel == null || subPanel.isHidden() || list == null || list.isHidden())
+		if (subPanel == null || subPanel.isHidden())
 		{
 			return null;
 		}
 		List<PartyApplicantTracker.WidgetCell> cells = new ArrayList<>();
-		collectWidgetCells(list, cells);
+		Widget list = client.getWidget(listId);
+		if (list != null && !list.isHidden())
+		{
+			collectWidgetCells(list, cells);
+		}
 		if (cells.isEmpty())
 		{
 			Widget container = client.getWidget(containerId);

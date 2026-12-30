@@ -257,57 +257,63 @@ public interface TfaSessionConfig extends Config
 		return false;
 	}
 
-	@ConfigItem(keyName = "ovUniques", name = "Overlay: Personal / team dry", position = 7, section = ui, description = "KC without a purple: yours and your team's")
-	default boolean ovUniques()
-	{
-		return true;
-	}
-
 	@ConfigItem(keyName = "ovGoal", name = "Overlay: Goal", position = 7, section = ui, description = "Progress towards today's KC goal")
 	default boolean ovGoal()
 	{
 		return true;
 	}
 
-	@ConfigItem(keyName = "ovDeaths", name = "Overlay: Your deaths", position = 8, section = ui, description = "Your deaths inside the raid today")
+	@ConfigItem(keyName = "ovUniques", name = "Overlay: Personal dry", position = 8, section = ui, description = "KC without a personal purple")
+	default boolean ovUniques()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "ovTeamDry", name = "Overlay: Team dry", position = 9, section = ui, description = "KC without a purple for anyone in the team")
+	default boolean ovTeamDry()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "ovDeaths", name = "Overlay: Your deaths", position = 10, section = ui, description = "Your deaths inside the raid today")
 	default boolean ovDeaths()
 	{
 		return true;
 	}
 
-	@ConfigItem(keyName = "ovClean", name = "Overlay: Clean raids", position = 8, section = ui, description = "Raids completed today where nobody in the team died")
+	@ConfigItem(keyName = "ovClean", name = "Overlay: Clean raids", position = 11, section = ui, description = "Raids completed today where nobody in the team died")
 	default boolean ovClean()
 	{
 		return true;
 	}
 
-	@ConfigItem(keyName = "ovLastKc", name = "Overlay: Last KC", position = 8, section = ui, description = "Time and net of your last KC")
+	@ConfigItem(keyName = "ovLastKc", name = "Overlay: Last KC", position = 12, section = ui, description = "Time and net of your last KC")
 	default boolean ovLastKc()
 	{
 		return false;
 	}
 
-	@ConfigItem(keyName = "ovRaidTimer", name = "Overlay: Current raid", position = 9, section = ui, description = "Timer and supply cost of the current raid")
+	@ConfigItem(keyName = "ovRaidTimer", name = "Overlay: Current raid", position = 13, section = ui, description = "Timer and supply cost of the current raid")
 	default boolean ovRaidTimer()
 	{
 		return true;
 	}
 
-	@ConfigItem(keyName = "ovOnlyNearTfa", name = "Overlay only at TFA", position = 10, section = ui,
+	@ConfigItem(keyName = "ovOnlyNearTfa", name = "Overlay only at TFA", position = 14, section = ui,
 		description = "Only show the overlay inside the raid or in the lobby")
 	default boolean ovOnlyNearTfa()
 	{
 		return false;
 	}
 
-	@ConfigItem(keyName = "chatSummary", name = "Chat summary", position = 11, section = ui,
+	@ConfigItem(keyName = "chatSummary", name = "Chat summary", position = 15, section = ui,
 		description = "After each KC, posts time, KC net and today's net in chat")
 	default boolean chatSummary()
 	{
 		return true;
 	}
 
-	@ConfigItem(keyName = "showRegionDebug", name = "Show region (debug)", position = 12, section = ui,
+	@ConfigItem(keyName = "showRegionDebug", name = "Show region (debug)", position = 16, section = ui,
 		description = "Shows the current region ID and nearby chests in the overlay")
 	default boolean showRegionDebug()
 	{

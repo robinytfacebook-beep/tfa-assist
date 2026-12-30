@@ -78,7 +78,6 @@ public class PartyApplicantTracker
 	}
 
 	private final Map<String, PartyApplicant> applicants = new LinkedHashMap<>();
-	private final Map<String, PartyApplicant> members = new LinkedHashMap<>();
 	private final Map<String, Deque<String>> lobbyMessages = new LinkedHashMap<>();
 	private boolean previewMode;
 
@@ -126,6 +125,26 @@ public class PartyApplicantTracker
 		}
 		String name = cleanDisplayName(m.group(1));
 		return name.isEmpty() ? null : name;
+	}
+
+	public static String extractWithdrewPlayer(String normalizedChatMsg)
+	{
+		if (normalizedChatMsg == null)
+		{
+			return null;
+		}
+		Matcher m = TfaConstants.WITHDREW_APPLICATION_PATTERN.matcher(normalizedChatMsg);
+		if (!m.find())
+		{
+			return null;
+		}
+		String name = cleanDisplayName(m.group(1));
+		return name.isEmpty() ? null : name;
+	}
+
+	public static boolean isPartyClearedMessage(String normalizedChatMsg)
+	{
+		return normalizedChatMsg != null && TfaConstants.PARTY_CLEARED_PATTERN.matcher(normalizedChatMsg).find();
 	}
 
 	public static List<ParsedRow> parseApplicantRows(List<WidgetCell> cells)
@@ -303,12 +322,6 @@ public class PartyApplicantTracker
 				a.messages = new ArrayList<>(updated);
 				updatedAny = true;
 			}
-			PartyApplicant m = members.get(key);
-			if (m != null && !Objects.equals(m.messages, updated))
-			{
-				m.messages = new ArrayList<>(updated);
-				updatedAny = true;
-			}
 		}
 		return updatedAny;
 	}
@@ -324,7 +337,6 @@ public class PartyApplicantTracker
 			}
 			previewMode = false;
 			applicants.clear();
-			members.clear();
 		}
 
 		boolean hasNew = false;
@@ -378,80 +390,26 @@ public class PartyApplicantTracker
 		return new SyncResult(changed, hasNew);
 	}
 
-	public SyncResult syncMembersFromBoard(List<ParsedRow> rows, String localPlayerKey, long now)
+	public boolean removeAcceptedMembers(List<ParsedRow> memberRows)
 	{
-		List<ParsedRow> filtered = new ArrayList<>();
-		if (rows != null)
+		if (previewMode || memberRows == null || memberRows.isEmpty() || applicants.isEmpty())
 		{
-			for (ParsedRow row : rows)
-			{
-				String key = normalizeName(row.name);
-				if (!key.isEmpty() && (localPlayerKey == null || !localPlayerKey.equals(key)))
-				{
-					filtered.add(row);
-				}
-			}
+			return false;
 		}
-		if (previewMode)
+		boolean removed = false;
+		for (ParsedRow row : memberRows)
 		{
-			if (filtered.isEmpty())
+			if (row == null)
 			{
-				return new SyncResult(false, false);
+				continue;
 			}
-			previewMode = false;
-			applicants.clear();
-			members.clear();
-		}
-
-		boolean hasNew = false;
-		Map<String, PartyApplicant> next = new LinkedHashMap<>();
-		for (ParsedRow row : filtered)
-		{
 			String key = normalizeName(row.name);
-			PartyApplicant existing = members.get(key);
-			if (existing == null)
+			if (!key.isEmpty() && applicants.remove(key) != null)
 			{
-				existing = applicants.get(key);
+				removed = true;
 			}
-			PartyApplicant updated;
-			if (existing != null)
-			{
-				updated = existing.copy();
-			}
-			else
-			{
-				updated = new PartyApplicant(row.name, key);
-				updated.appliedMs = now;
-				Deque<String> msgs = lobbyMessages.get(key);
-				if (msgs != null)
-				{
-					updated.messages = new ArrayList<>(msgs);
-				}
-				hasNew = true;
-			}
-			updated.role = PartyApplicant.Role.MEMBER;
-			if (row.combatLevel != null)
-			{
-				updated.combatLevel = row.combatLevel;
-			}
-			if (row.normalKc != null)
-			{
-				updated.normalKc = row.normalKc;
-			}
-			if (row.practiceKc != null)
-			{
-				updated.practiceKc = row.practiceKc;
-			}
-			next.put(key, updated);
 		}
-
-		boolean changed = mapsDiffer(members, next);
-		if (changed)
-		{
-			members.clear();
-			members.putAll(next);
-		}
-		return new SyncResult(changed, hasNew);
+		return removed;
 	}
 
 	public boolean onChatApplied(String playerNameRaw, long now)
@@ -464,7 +422,6 @@ public class PartyApplicantTracker
 		if (previewMode)
 		{
 			applicants.clear();
-			members.clear();
 			previewMode = false;
 		}
 		String key = normalizeName(name);
@@ -484,7 +441,7 @@ public class PartyApplicantTracker
 		return true;
 	}
 
-	public boolean onChatJoined(String playerNameRaw)
+	public boolean removeApplicant(String playerNameRaw)
 	{
 		String key = normalizeName(playerNameRaw);
 		if (key.isEmpty())
@@ -494,15 +451,23 @@ public class PartyApplicantTracker
 		return applicants.remove(key) != null;
 	}
 
+	public boolean onChatJoined(String playerNameRaw)
+	{
+		return removeApplicant(playerNameRaw);
+	}
+
+	public boolean onChatWithdrew(String playerNameRaw)
+	{
+		return removeApplicant(playerNameRaw);
+	}
+
 	public boolean updateNearbyGear(Map<String, List<PartyApplicant.GearItem>> nearbyByKey, long now)
 	{
-		if (previewMode || (applicants.isEmpty() && members.isEmpty()))
+		if (previewMode || applicants.isEmpty())
 		{
 			return false;
 		}
-		boolean changed = updateGearMap(applicants, nearbyByKey, now);
-		changed |= updateGearMap(members, nearbyByKey, now);
-		return changed;
+		return updateGearMap(applicants, nearbyByKey, now);
 	}
 
 	private static boolean updateGearMap(Map<String, PartyApplicant> map,
@@ -546,7 +511,6 @@ public class PartyApplicantTracker
 	{
 		previewMode = true;
 		applicants.clear();
-		members.clear();
 		if (samples != null)
 		{
 			for (PartyApplicant a : samples)
@@ -561,32 +525,23 @@ public class PartyApplicantTracker
 
 	public boolean clear()
 	{
-		if (applicants.isEmpty() && members.isEmpty() && !previewMode)
+		if (applicants.isEmpty() && !previewMode)
 		{
 			return false;
 		}
 		applicants.clear();
-		members.clear();
 		previewMode = false;
 		return true;
 	}
 
 	public boolean hasApplicant(String normalizedKey)
 	{
-		return normalizedKey != null && (applicants.containsKey(normalizedKey) || members.containsKey(normalizedKey));
+		return normalizedKey != null && applicants.containsKey(normalizedKey);
 	}
 
 	public int size()
 	{
-		int count = applicants.size();
-		for (String key : members.keySet())
-		{
-			if (!applicants.containsKey(key))
-			{
-				count++;
-			}
-		}
-		return count;
+		return applicants.size();
 	}
 
 	public boolean isPreviewMode()
@@ -596,17 +551,10 @@ public class PartyApplicantTracker
 
 	public List<PartyApplicant> snapshot()
 	{
-		List<PartyApplicant> out = new ArrayList<>(size());
+		List<PartyApplicant> out = new ArrayList<>(applicants.size());
 		for (PartyApplicant a : applicants.values())
 		{
 			out.add(a.copy());
-		}
-		for (PartyApplicant m : members.values())
-		{
-			if (!applicants.containsKey(m.key))
-			{
-				out.add(m.copy());
-			}
 		}
 		return out;
 	}
