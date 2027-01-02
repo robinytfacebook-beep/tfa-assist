@@ -172,6 +172,7 @@ public final class TfaConstants
 	public static final int WIDGET_TFA_APPLICANTS_PANEL = 63963172;          // 976:36
 	public static final int WIDGET_TFA_APPLICANTS_LIST_CONTAINER = 63963187; // 976:51
 	public static final int WIDGET_TFA_APPLICANTS_LIST = 63963188;           // 976:52
+	public static final int WIDGET_TFA_PARTYLIST_GROUP = 977;                // InterfaceID.TfaPartylist
 	public static final int WIDGET_TFA_LOBBY_NAMES = 63897605;               // InterfaceID.TfaLobby.NAMES (975:5)
 
 	public static final Pattern APPLIED_PATTERN =
@@ -182,4 +183,8 @@ public final class TfaConstants
 		Pattern.compile("^(.+?)\\s+has\\s+(?:withdrawn|cancelled|canceled)\\s+(?:their|the)\\s+application.*$", Pattern.CASE_INSENSITIVE);
 	public static final Pattern PARTY_CLEARED_PATTERN =
 		Pattern.compile("^(?:Your\\s+party\\s+has\\s+been\\s+disbanded|You\\s+have\\s+left\\s+the\\s+party|You\\s+are\\s+no\\s+longer\\s+in\\s+a\\s+party|You\\s+have\\s+been\\s+removed\\s+from\\s+the\\s+party).*$", Pattern.CASE_INSENSITIVE);
+	public static final Pattern SELF_APPLIED_PATTERN =
+		Pattern.compile("^You\\s+have\\s+applied\\s+to\\s+join\\b.*$", Pattern.CASE_INSENSITIVE);
+	public static final Pattern SELF_APPLICATION_ENDED_PATTERN =
+		Pattern.compile("^(?:You\\s+have\\s+(?:withdrawn|cancelled|canceled)\\s+your\\s+application|Your\\s+application\\s+(?:has\\s+been\\s+(?:rejected|declined|cancelled|canceled)|was\\s+(?:rejected|declined))|You\\s+have\\s+been\\s+(?:accepted|rejected)).*$", Pattern.CASE_INSENSITIVE);
 }

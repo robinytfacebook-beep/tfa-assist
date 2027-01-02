@@ -85,6 +85,8 @@ public class PartyApplicantTracker
 	private final Map<String, PartyApplicant> applicants = new LinkedHashMap<>();
 	private final Map<String, Deque<String>> lobbyMessages = new LinkedHashMap<>();
 	private boolean previewMode;
+	private boolean inspectingOtherParty;
+	private boolean appliedToOtherParty;
 
 	public static String stripTags(String s)
 	{
@@ -150,6 +152,16 @@ public class PartyApplicantTracker
 	public static boolean isPartyClearedMessage(String normalizedChatMsg)
 	{
 		return normalizedChatMsg != null && TfaConstants.PARTY_CLEARED_PATTERN.matcher(normalizedChatMsg).find();
+	}
+
+	public static boolean isSelfAppliedMessage(String normalizedChatMsg)
+	{
+		return normalizedChatMsg != null && TfaConstants.SELF_APPLIED_PATTERN.matcher(normalizedChatMsg).find();
+	}
+
+	public static boolean isSelfApplicationEndedMessage(String normalizedChatMsg)
+	{
+		return normalizedChatMsg != null && TfaConstants.SELF_APPLICATION_ENDED_PATTERN.matcher(normalizedChatMsg).find();
 	}
 
 	/** Extracts clean player names from the live top-left TFA lobby Party HUD widget text. */
@@ -375,6 +387,12 @@ public class PartyApplicantTracker
 			previewMode = false;
 			applicants.clear();
 		}
+		if (inspectingOtherParty)
+		{
+			inspectingOtherParty = false;
+			appliedToOtherParty = false;
+			applicants.clear();
+		}
 
 		boolean hasNew = false;
 		Map<String, PartyApplicant> next = new LinkedHashMap<>();
@@ -426,6 +444,133 @@ public class PartyApplicantTracker
 			applicants.putAll(next);
 		}
 		return new SyncResult(changed, hasNew);
+	}
+
+	/** Tracks members of another player's party while inspecting/applying to it without a party of your own. */
+	public SyncResult syncInspectedParty(List<ParsedRow> memberRows, String localPlayerKey, long now)
+	{
+		List<ParsedRow> filtered = new ArrayList<>();
+		if (memberRows != null)
+		{
+			for (ParsedRow row : memberRows)
+			{
+				if (row == null || row.name == null)
+				{
+					continue;
+				}
+				String key = normalizeName(row.name);
+				if (!key.isEmpty() && (localPlayerKey == null || !localPlayerKey.equals(key)))
+				{
+					filtered.add(row);
+				}
+			}
+		}
+		if (previewMode)
+		{
+			if (filtered.isEmpty())
+			{
+				return new SyncResult(false, false);
+			}
+			previewMode = false;
+			applicants.clear();
+		}
+
+		boolean hasNew = false;
+		boolean overlapsPrevious = false;
+		Map<String, PartyApplicant> next = new LinkedHashMap<>();
+		for (ParsedRow row : filtered)
+		{
+			String key = normalizeName(row.name);
+			PartyApplicant existing = inspectingOtherParty ? applicants.get(key) : null;
+			PartyApplicant updated;
+			if (existing != null)
+			{
+				overlapsPrevious = true;
+				updated = existing.copy();
+			}
+			else
+			{
+				updated = new PartyApplicant(row.name, key);
+				updated.appliedMs = now;
+				Deque<String> msgs = lobbyMessages.get(key);
+				if (msgs != null)
+				{
+					updated.messages = new ArrayList<>(msgs);
+				}
+				hasNew = true;
+			}
+			updated.role = PartyApplicant.Role.MEMBER;
+			updated.lastSeenMs = now;
+			if (row.combatLevel != null)
+			{
+				updated.combatLevel = row.combatLevel;
+			}
+			if (row.normalKc != null)
+			{
+				updated.normalKc = row.normalKc;
+			}
+			if (row.practiceKc != null)
+			{
+				updated.practiceKc = row.practiceKc;
+			}
+			next.put(key, updated);
+		}
+
+		boolean wasInspecting = inspectingOtherParty;
+		boolean changed = !wasInspecting || mapsDiffer(applicants, next);
+		if (changed)
+		{
+			if (!overlapsPrevious)
+			{
+				appliedToOtherParty = false;
+			}
+			applicants.clear();
+			applicants.putAll(next);
+		}
+		inspectingOtherParty = !next.isEmpty();
+		if (!inspectingOtherParty)
+		{
+			appliedToOtherParty = false;
+		}
+		return new SyncResult(changed, hasNew);
+	}
+
+	public boolean markAppliedToOtherParty()
+	{
+		if (inspectingOtherParty && !appliedToOtherParty)
+		{
+			appliedToOtherParty = true;
+			return true;
+		}
+		return false;
+	}
+
+	public boolean clearInspectedIfNotApplied()
+	{
+		if (inspectingOtherParty && !appliedToOtherParty)
+		{
+			return clear();
+		}
+		return false;
+	}
+
+	public boolean clearInspectedParty()
+	{
+		if (inspectingOtherParty)
+		{
+			return clear();
+		}
+		return false;
+	}
+
+	public boolean isInspectingOtherParty()
+	{
+		return inspectingOtherParty;
+	}
+
+	public boolean isAppliedToOtherParty()
+	{
+		return appliedToOtherParty;
 	}
 
 	public boolean removeAcceptedMembers(List<ParsedRow> memberRows)
@@ -496,6 +641,12 @@ public class PartyApplicantTracker
 		{
 			applicants.clear();
 			previewMode = false;
+		}
+		if (inspectingOtherParty)
+		{
+			applicants.clear();
+			inspectingOtherParty = false;
+			appliedToOtherParty = false;
 		}
 		String key = normalizeName(name);
 		if (applicants.containsKey(key))
@@ -586,6 +737,8 @@ public class PartyApplicantTracker
 	public void setPreviewApplicants(List<PartyApplicant> samples)
 	{
 		previewMode = true;
+		inspectingOtherParty = false;
+		appliedToOtherParty = false;
 		applicants.clear();
 		if (samples != null)
 		{
@@ -601,12 +754,14 @@ public class PartyApplicantTracker
 
 	public boolean clear()
 	{
-		if (applicants.isEmpty() && !previewMode)
+		if (applicants.isEmpty() && !previewMode && !inspectingOtherParty && !appliedToOtherParty)
 		{
 			return false;
 		}
 		applicants.clear();
 		previewMode = false;
+		inspectingOtherParty = false;
+		appliedToOtherParty = false;
 		return true;
 	}
 

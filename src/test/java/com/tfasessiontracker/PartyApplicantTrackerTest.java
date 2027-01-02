@@ -221,4 +221,48 @@ public class PartyApplicantTrackerTest
 		assertEquals("NearbyGuy", tracker.snapshot().get(0).name);
 		assertFalse(tracker.pruneStale(120_000L, PartyApplicantTracker.STALE_APPLICANT_MS));
 	}
+
+	@Test
+	public void inspectsOtherPartyWhileBoardOpenAndClearsWhenBackingOutWithoutApplying()
+	{
+		PartyApplicantTracker tracker = new PartyApplicantTracker();
+		SyncResult r1 = tracker.syncInspectedParty(
+			Collections.singletonList(new ParsedRow("GoLiftBro", 126, 353, 0)), "clks", 1000L);
+		assertTrue(r1.changed);
+		assertTrue(r1.hasNewApplicant);
+		assertTrue(tracker.isInspectingOtherParty());
+		assertEquals(1, tracker.size());
+		assertEquals(PartyApplicant.Role.MEMBER, tracker.snapshot().get(0).role);
+		assertEquals("GoLiftBro", tracker.snapshot().get(0).name);
+
+		// Closing board or returning to Party List without applying clears immediately
+		assertTrue(tracker.clearInspectedIfNotApplied());
+		assertFalse(tracker.isInspectingOtherParty());
+		assertEquals(0, tracker.size());
+	}
+
+	@Test
+	public void keepsInspectedPartyAfterApplyingUntilAcceptedOrWithdrawn()
+	{
+		PartyApplicantTracker tracker = new PartyApplicantTracker();
+		tracker.syncInspectedParty(
+			Collections.singletonList(new ParsedRow("GoLiftBro", 126, 353, 0)), "clks", 1000L);
+		assertTrue(tracker.markAppliedToOtherParty());
+		assertTrue(tracker.isAppliedToOtherParty());
+
+		// Closing the board while waiting keeps the inspected party visible
+		assertFalse(tracker.clearInspectedIfNotApplied());
+		assertEquals(1, tracker.size());
+
+		// Withdrawing/rejection/joining own party clears it cleanly
+		assertTrue(tracker.clearInspectedParty());
+		assertEquals(0, tracker.size());
+		assertFalse(tracker.isInspectingOtherParty());
+		assertFalse(tracker.isAppliedToOtherParty());
+
+		assertTrue(PartyApplicantTracker.isSelfAppliedMessage("You have applied to join GoLiftBro's party."));
+		assertTrue(PartyApplicantTracker.isSelfApplicationEndedMessage("You have withdrawn your application."));
+		assertTrue(PartyApplicantTracker.isSelfApplicationEndedMessage("Your application has been rejected."));
+		assertFalse(PartyApplicantTracker.isSelfAppliedMessage("Welcome to Old School RuneScape."));
+	}
 }

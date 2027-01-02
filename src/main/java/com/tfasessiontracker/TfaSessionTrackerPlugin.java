@@ -1092,6 +1092,19 @@ public class TfaSessionTrackerPlugin extends Plugin
 			}
 			return;
 		}
+		if (PartyApplicantTracker.isSelfAppliedMessage(msg))
+		{
+			applicantTracker.markAppliedToOtherParty();
+			return;
+		}
+		if (PartyApplicantTracker.isSelfApplicationEndedMessage(msg))
+		{
+			if (applicantTracker.clearInspectedParty())
+			{
+				pushApplicants(false);
+			}
+			return;
+		}
 		String lowMsg = msg.toLowerCase();
 		if (lowMsg.contains("party") && lowMsg.contains("disband"))
 		{
@@ -1418,6 +1431,17 @@ public class TfaSessionTrackerPlugin extends Plugin
 				pushApplicants(false);
 			}
 		}
+		else if (opt.contains("apply"))
+		{
+			applicantTracker.markAppliedToOtherParty();
+		}
+		else if (opt.contains("withdraw"))
+		{
+			if (applicantTracker.clearInspectedParty())
+			{
+				pushApplicants(false);
+			}
+		}
 	}
 
 	/** Strictly read-only, local polling of visible party board widgets, lobby party HUD, and nearby player gear. */
@@ -1465,36 +1489,66 @@ public class TfaSessionTrackerPlugin extends Plugin
 		boolean changed = false;
 		boolean hasNew = false;
 
+		Player me = client.getLocalPlayer();
+		String meKey = me != null && me.getName() != null
+			? PartyApplicantTracker.normalizeName(me.getName())
+			: null;
+
 		List<PartyApplicantTracker.ParsedRow> applicantRows = readBoardRows(
 			TfaConstants.WIDGET_TFA_APPLICANTS_PANEL,
 			TfaConstants.WIDGET_TFA_APPLICANTS_LIST,
 			TfaConstants.WIDGET_TFA_APPLICANTS_LIST_CONTAINER);
-		if (applicantRows != null)
-		{
-			PartyApplicantTracker.SyncResult res = applicantTracker.syncFromBoard(applicantRows, now);
-			changed |= res.changed;
-			hasNew |= res.hasNewApplicant;
-		}
-
 		List<PartyApplicantTracker.ParsedRow> memberRows = readBoardRows(
 			TfaConstants.WIDGET_TFA_MEMBERS_PANEL,
 			TfaConstants.WIDGET_TFA_MEMBERS_LIST,
 			TfaConstants.WIDGET_TFA_MEMBERS_LIST_CONTAINER);
-		if (memberRows != null)
-		{
-			changed |= applicantTracker.removeAcceptedMembers(memberRows);
-		}
-
 		List<String> hudMembers = readPartyHudNames();
-		if (!hudMembers.isEmpty())
+
+		boolean inHudParty = meKey != null && containsNormalizedName(hudMembers, meKey);
+		boolean viewingOwnParty = inHudParty || (meKey != null && containsParsedRow(memberRows, meKey));
+
+		if (boardOpen && !viewingOwnParty)
 		{
-			changed |= applicantTracker.removeAcceptedNames(hudMembers);
+			// Inspecting another player's party before joining: show its members while open/applied
+			if (memberRows != null)
+			{
+				PartyApplicantTracker.SyncResult res = applicantTracker.syncInspectedParty(memberRows, meKey, now);
+				changed |= res.changed;
+				hasNew |= res.hasNewApplicant;
+			}
+		}
+		else if (viewingOwnParty)
+		{
+			// In own party: clear any inspected party and show only pending applicants
+			if (applicantTracker.isInspectingOtherParty())
+			{
+				changed |= applicantTracker.clearInspectedParty();
+			}
+			if (applicantRows != null)
+			{
+				PartyApplicantTracker.SyncResult res = applicantTracker.syncFromBoard(applicantRows, now);
+				changed |= res.changed;
+				hasNew |= res.hasNewApplicant;
+			}
+			if (memberRows != null)
+			{
+				changed |= applicantTracker.removeAcceptedMembers(memberRows);
+			}
+			if (!hudMembers.isEmpty())
+			{
+				changed |= applicantTracker.removeAcceptedNames(hudMembers);
+			}
+		}
+		else
+		{
+			// Returned to Party List or closed board without applying: clear inspected party immediately
+			changed |= applicantTracker.clearInspectedIfNotApplied();
 		}
 
 		if (applicantTracker.size() > 0 && !applicantTracker.isPreviewMode())
 		{
 			changed |= applicantTracker.updateNearbyGear(scanNearbyApplicantGear(), now);
-			if (applicantRows == null)
+			if (!boardOpen || (viewingOwnParty && applicantRows == null))
 			{
 				changed |= applicantTracker.pruneStale(now, PartyApplicantTracker.STALE_APPLICANT_MS);
 			}
@@ -1504,6 +1558,38 @@ public class TfaSessionTrackerPlugin extends Plugin
 		{
 			pushApplicants(hasNew && config.autoSwitchApplicants());
 		}
+	}
+
+	private static boolean containsNormalizedName(List<String> names, String targetKey)
+	{
+		if (names == null || targetKey == null)
+		{
+			return false;
+		}
+		for (String name : names)
+		{
+			if (targetKey.equals(PartyApplicantTracker.normalizeName(name)))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean containsParsedRow(List<PartyApplicantTracker.ParsedRow> rows, String targetKey)
+	{
+		if (rows == null || targetKey == null)
+		{
+			return false;
+		}
+		for (PartyApplicantTracker.ParsedRow row : rows)
+		{
+			if (row != null && targetKey.equals(PartyApplicantTracker.normalizeName(row.name)))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Reads visible player names from the top-left TFA lobby Party HUD widget (strictly read-only). */
